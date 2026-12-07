@@ -17,6 +17,8 @@ Every [release](https://github.com/Flake-Shell/start-flake-shell/releases) carri
 | Ubuntu 26.04 | `start-flake-shell_<version>+ubuntu26.04_<arch>.deb` |
 | Arch Linux | `start-flake-shell-<version>-<arch>.pkg.tar.zst` |
 
+Each also comes with `flake-shell-session` (`flake-shell-session_<version>+<distribution>_all.deb`, `flake-shell-session-<version>-any.pkg.tar.zst`), a display manager session that runs start-flake-shell on the flakewm compositor; see [Flake Shell Session](#flake-shell-session).
+
 ```sh
 sudo apt install ./start-flake-shell_*.deb          # Debian, Ubuntu
 sudo pacman -U ./start-flake-shell-*.pkg.tar.zst    # Arch Linux
@@ -57,7 +59,17 @@ start-flake-shell reads two configuration files:
 
 The packages install a system-wide configuration ([`data/startup_config.star`](./data/startup_config.star)) that starts `flake-top-panel` and restarts it whenever it exits. To change it, copy it to the user path and edit the copy. Either file may be missing, but not both. Applications are launched in the order the files list them, system-wide ones first. A user entry with the same application name replaces the system-wide one.
 
-Run `start-flake-shell` from your compositor's autostart. It stays in the foreground until every application it launched has exited.
+Run `start-flake-shell` from your compositor's autostart, or log in to the [Flake Shell session](#flake-shell-session). It stays in the foreground until every application it launched has exited, or until it is asked to shut down:
+
+| Command or event | Effect |
+|---|---|
+| `start-flake-shell --quit` | Shuts down the running start-flake-shell of this user. |
+| `SIGTERM`, `SIGINT` or `SIGHUP` | Shuts down. A second signal kills the applications at once. |
+| `--exit-with-pid PID` given, and process `PID` exits | Shuts down. |
+
+Shutting down stops restarting applications and sends `SIGTERM` to each of them, along with every process it started, then `SIGKILL` to whatever is still running 5 seconds later.
+
+If the user configuration has an error, it is reported and ignored, and the system-wide configuration is used alone.
 
 ### Configuration
 Each application is declared with one `app()` call:
@@ -79,6 +91,16 @@ app("swaybg", args = ["-i", "/usr/share/backgrounds/default.jpg"], watch = True,
 A crash storm is 3 or more exits within 10 seconds. Each restart during a crash storm uses one attempt; once none are left, the program is not restarted again. A run of 10 seconds or longer restores the full budget.
 
 The configuration is a full Starlark program, so variables, functions, loops and `fail()` all work. See [`examples/simple_startup_conf.star`](./examples/simple_startup_conf.star) and [`examples/advanced_startup_config.star`](./examples/advanced_startup_config.star); packages install them to `/usr/share/doc/start-flake-shell/examples`.
+
+### Flake Shell Session
+The `flake-shell-session` package adds a **Flake Shell** session to the display manager. It starts the flakewm compositor with start-flake-shell as its session process, so the session lives exactly as long as start-flake-shell:
+* **Log out** with `start-flake-shell --quit` (bind it to a key in flakewm, for instance): the applications are shut down, then flakewm, and the display manager comes back.
+* If **flakewm exits or crashes**, start-flake-shell shuts the applications down instead of restarting them without a display.
+
+To install it from source, install start-flake-shell under the same prefix, then:
+```sh
+bazel run //:install_session -- --prefix=/usr --destdir=DIR
+```
 
 ## Development
 Cargo works as well for day-to-day development (`cargo build`, `cargo test`). Before opening a merge request, run the same checks as the CI:

@@ -1,0 +1,15 @@
+#!/bin/sh
+# The session process of flakewm, started by flake-shell-session. It runs start-flake-shell,
+# which shuts down if flakewm exits; once start-flake-shell has exited, it stops flakewm.
+
+compositor=$PPID
+
+@PREFIX@/bin/start-flake-shell --exit-with-pid "$compositor"
+status=$?
+
+# start-flake-shell has exited (`start-flake-shell --quit`, or every application is done): end
+# the session by stopping the compositor, unless it is already gone.
+if [ "$(cat "/proc/$compositor/comm" 2>/dev/null)" = flakewm ]; then
+    kill -TERM "$compositor"
+fi
+exit "$status"

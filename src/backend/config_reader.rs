@@ -150,16 +150,20 @@ pub fn load_startup_configs() -> Result<Vec<AppDef>> {
         }
     }
 
-    if let Some(ref user) = user_path
-        && user.exists()
-    {
-        let apps = load_star_file(user)?;
-        for app in apps {
-            if !merged.contains_key(&app.name) {
-                order.push(app.name.clone());
-            }
-            merged.insert(app.name.clone(), app);
+    // A mistake in the user's configuration must not leave the session without a shell: report
+    // it and carry on with the system-wide configuration alone.
+    let user_apps = match user_path {
+        Some(ref user) if user.exists() => load_star_file(user).unwrap_or_else(|e| {
+            eprintln!("Ignoring the user configuration: {e:#}");
+            Vec::new()
+        }),
+        _ => Vec::new(),
+    };
+    for app in user_apps {
+        if !merged.contains_key(&app.name) {
+            order.push(app.name.clone());
         }
+        merged.insert(app.name.clone(), app);
     }
 
     if merged.is_empty() {

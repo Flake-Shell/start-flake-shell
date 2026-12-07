@@ -6,6 +6,8 @@ edition = "2024"
 [dependencies]
 starlark = "0.14"
 anyhow = "1"
+signal-hook = "0.4.6"
+nix = { version = "0.32.0", default-features = false, features = ["signal", "process"] }
 
 [dev-dependencies]
 tempfile = "3"

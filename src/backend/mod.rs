@@ -16,4 +16,6 @@
 
 pub mod config_reader;
 pub mod launch_app;
+pub mod session;
+pub mod supervisor;
 pub mod watch_app;

@@ -14,6 +14,7 @@
 
 //! Application launcher
 
+use std::os::unix::process::CommandExt;
 use std::process::{Child, Command};
 
 use anyhow::{Context, Result};
@@ -22,12 +23,16 @@ use super::config_reader::AppDef;
 
 /// Launch an application defined in the startup configuration as `AppDef`.
 ///
+/// The application leads a process group of its own, so that it and the processes it starts can
+/// be signalled together, and does not get the signals of the terminal start-flake-shell runs in.
+///
 /// # Errors
 ///
 /// Returns an error if the ELF binary cannot be found or the process fails to spawn.
 pub fn launch(app: &AppDef) -> Result<Child> {
     Command::new(&app.name)
         .args(&app.args)
+        .process_group(0)
         .spawn()
         .with_context(|| format!("failed to spawn `{}`", app.name))
 }

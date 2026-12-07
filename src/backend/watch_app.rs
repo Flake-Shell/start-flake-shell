@@ -14,14 +14,12 @@
 
 //! Application watch (monitor and restart).
 
-use std::process::Child;
-use std::thread::sleep;
 use std::time::{Duration, Instant};
 
 use anyhow::Result;
 
 use super::config_reader::AppDef;
-use super::launch_app;
+use super::supervisor::Supervisor;
 
 /// Window (in seconds) for crash storm detection.
 ///
@@ -31,34 +29,41 @@ const CRASH_WINDOW_SECS: u64 = 10;
 /// Number of rapid exits within `CRASH_WINDOW_SECS` that constitute a crash storm.
 const CRASH_THRESHOLD: u32 = 3;
 
-/// Watches a child process and restarts it according to the `AppDef` policy.
+/// Launches an app through `supervisor`, then watches and restarts it according to the `AppDef`
+/// policy.
 ///
 /// # Behavior
 ///
-/// - If `watch` is `false`, waits for the child and returns when it exits.
+/// - If `watch` is `false`, waits for the app and returns when it exits.
 /// - If `watch` is `true`, restarts the app on every exit, subject to:
 ///   - `timeout`: seconds to wait before restarting.
 ///   - `attempt`: remaining retry budget (-1 = unlimited, 0 = stop, >0 = limited).
 ///   - Crash storm detection: if the app exits `CRASH_THRESHOLD` times within
 ///     `CRASH_WINDOW_SECS`, each subsequent restart consumes one attempt.
 ///   - Stable running (>= `CRASH_WINDOW_SECS`) resets the attempt budget.
+/// - Once the supervisor begins shutdown, nothing is restarted, and a pending restart is dropped.
 ///
 /// # Errors
 ///
-/// Propagates errors from spawning the process.
-pub fn watch(app: &AppDef, initial_child: Child) -> Result<()> {
+/// Propagates errors from spawning or waiting for the process.
+pub fn watch(app: &AppDef, supervisor: &Supervisor) -> Result<()> {
+    let Some(mut child) = supervisor.launch(app)? else {
+        return Ok(());
+    };
     if !app.watch {
-        wait_child(initial_child)?;
+        supervisor.wait(child)?;
         return Ok(());
     }
 
-    let mut child = initial_child;
     let mut attempts_left = app.attempt;
     let mut recent_exits: Vec<Instant> = Vec::new();
 
     loop {
         let start = Instant::now();
-        let _exit_status = wait_child(child)?;
+        supervisor.wait(child)?;
+        if supervisor.is_stopping() {
+            return Ok(());
+        }
         let running_duration = start.elapsed();
         recent_exits.push(Instant::now());
         recent_exits.retain(|&t| t.elapsed() < Duration::from_secs(CRASH_WINDOW_SECS));
@@ -76,28 +81,21 @@ pub fn watch(app: &AppDef, initial_child: Child) -> Result<()> {
             return Ok(());
         }
 
-        sleep(Duration::from_secs(u64::try_from(app.timeout).unwrap_or(0)));
-        child = launch_app::launch(app)?;
+        let delay = Duration::from_secs(u64::try_from(app.timeout).unwrap_or(0));
+        if supervisor.sleep(delay) {
+            return Ok(());
+        }
+        match supervisor.launch(app)? {
+            Some(next) => child = next,
+            None => return Ok(()),
+        }
     }
-}
-
-/// Wait for a child process to exit, returning its exit status.
-fn wait_child(mut child: Child) -> Result<std::process::ExitStatus> {
-    child
-        .wait()
-        .map_err(|e| anyhow::anyhow!("failed to wait for child: {e}"))
 }
 
 #[cfg(test)]
 #[allow(clippy::panic_in_result_fn)]
 mod tests {
     use super::*;
-    use std::process::Command;
-
-    /// Helper: create a Child that exits immediately with success.
-    fn spawn_true() -> Result<Child> {
-        Ok(Command::new("true").spawn()?)
-    }
 
     #[test]
     fn test_watch_no_watch_returns_immediately() -> Result<()> {
@@ -108,8 +106,7 @@ mod tests {
             timeout: 3,
             attempt: -1,
         };
-        let child = spawn_true()?;
-        watch(&app, child)?;
+        watch(&app, &Supervisor::new())?;
         Ok(())
     }
 
@@ -122,9 +119,8 @@ mod tests {
             timeout: 0,
             attempt: 0,
         };
-        let child = spawn_true()?;
-        // Should exit immediately because attempts = 0 and it exits rapidly.
-        watch(&app, child)?;
+        // Returns once the rapid exits make a crash storm, as no attempt is left.
+        watch(&app, &Supervisor::new())?;
         Ok(())
     }
 

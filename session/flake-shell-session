@@ -1,0 +1,18 @@
+#!/bin/sh
+# Starts a Flake Shell session: the flakewm compositor, with start-flake-shell as its session
+# process. Display managers run it through @PREFIX@/share/wayland-sessions/flake-shell.desktop.
+#
+# The session ends when start-flake-shell exits, for instance after `start-flake-shell --quit`.
+
+export XDG_SESSION_TYPE=wayland
+export XDG_CURRENT_DESKTOP="${XDG_CURRENT_DESKTOP:-FlakeShell}"
+export XDG_SESSION_DESKTOP="${XDG_SESSION_DESKTOP:-FlakeShell}"
+export QT_QPA_PLATFORM=wayland
+
+# libseat tries seatd before logind. Under a logind session, use logind; seatd users may set
+# LIBSEAT_BACKEND themselves.
+if [ -z "${LIBSEAT_BACKEND:-}" ] && [ -n "${XDG_SESSION_ID:-}" ] && [ -d /run/systemd/seats ]; then
+    export LIBSEAT_BACKEND=logind
+fi
+
+exec flakewm -s @PREFIX@/lib/flake-shell-session/session "$@"

@@ -34,11 +34,15 @@ jobs:
             codename: resolute
             suffix: ubuntu26.04
         arch: [amd64, arm64]
+        # Architecture-independent packages (flake-shell-session) come from the
+        # amd64 jobs only: -b builds every package, -B the architecture-dependent ones.
         include:
           - arch: amd64
             runner: ubuntu-latest
+            build: -b
           - arch: arm64
             runner: ubuntu-24.04-arm
+            build: -B
 
     steps:
       - name: Install packaging tools
@@ -69,7 +73,7 @@ jobs:
       - name: Build .deb package
         run: |
           chmod +x debian/rules
-          dpkg-buildpackage -us -uc -b
+          dpkg-buildpackage -us -uc ${{ matrix.build }}
           mkdir -p deb-output
           find .. -maxdepth 1 -name '*.deb' -exec cp {} deb-output/ \;
           ls -l deb-output

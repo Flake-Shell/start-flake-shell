@@ -17,3 +17,13 @@ Depends: ${shlibs:Depends},
 # The default configuration starts flake-top-panel.
 Recommends: flake-top-panel
 Description: Startup application launcher and watcher for Flake Shell.
+
+Package: flake-shell-session
+Architecture: all
+Depends: ${misc:Depends},
+ start-flake-shell (>= ${source:Version}),
+ flakewm
+Description: Flake Shell session on the flakewm compositor
+ A display manager session that runs flakewm with start-flake-shell as its
+ session process. Run `start-flake-shell --quit` to log out: it stops every
+ application, then the compositor.

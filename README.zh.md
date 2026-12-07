@@ -17,6 +17,8 @@ Flake Shell的桌面启动器。
 | Ubuntu 26.04 | `start-flake-shell_<版本>+ubuntu26.04_<架构>.deb` |
 | Arch Linux | `start-flake-shell-<版本>-<架构>.pkg.tar.zst` |
 
+每个发行版还附带 `flake-shell-session`（`flake-shell-session_<版本>+<发行版>_all.deb`、`flake-shell-session-<版本>-any.pkg.tar.zst`），这是一个在 flakewm 合成器上运行 start-flake-shell 的显示管理器会话，见 [Flake Shell 会话](#flake-shell-会话)。
+
 ```sh
 sudo apt install ./start-flake-shell_*.deb          # Debian、Ubuntu
 sudo pacman -U ./start-flake-shell-*.pkg.tar.zst    # Arch Linux
@@ -56,7 +58,17 @@ start-flake-shell 读取两个配置文件：
 
 软件包会安装一份系统级配置（[`data/startup_config.star`](./data/startup_config.star)），它会启动 `flake-top-panel`，并在其退出时重新启动。如需修改，请把它复制到用户级路径后修改副本。两个文件可以缺少其一，但不能都没有。应用按文件中列出的顺序启动，系统级的在前。用户配置中与系统配置同名的应用会替换系统配置中的那一项。
 
-在合成器的自启动中运行 `start-flake-shell`。它会一直在前台运行，直到它启动的所有应用都退出。
+在合成器的自启动中运行 `start-flake-shell`，或登录 [Flake Shell 会话](#flake-shell-会话)。它会一直在前台运行，直到它启动的所有应用都退出，或被要求关闭：
+
+| 命令或事件 | 效果 |
+|---|---|
+| `start-flake-shell --quit` | 关闭当前用户正在运行的 start-flake-shell。 |
+| `SIGTERM`、`SIGINT` 或 `SIGHUP` | 关闭。再收到一次信号会立即强制结束所有应用。 |
+| 指定了 `--exit-with-pid PID`，且进程 `PID` 退出 | 关闭。 |
+
+关闭时不再重启应用，并向每个应用及其启动的所有进程发送 `SIGTERM`；5 秒后仍在运行的进程会收到 `SIGKILL`。
+
+如果用户级配置有错误，会报告错误并忽略它，只使用系统级配置。
 
 ### 配置
 每个应用用一次 `app()` 调用声明：
@@ -78,6 +90,16 @@ app("swaybg", args = ["-i", "/usr/share/backgrounds/default.jpg"], watch = True,
 崩溃风暴指 10 秒内退出 3 次或更多。崩溃风暴期间每次重启消耗一次次数；次数用完后不再重启该程序。程序连续运行 10 秒或更久后，次数恢复为初始值。
 
 配置文件是完整的 Starlark 程序，可以使用变量、函数、循环和 `fail()`。示例见 [`examples/simple_startup_conf.star`](./examples/simple_startup_conf.star) 和 [`examples/advanced_startup_config.star`](./examples/advanced_startup_config.star)；软件包会把它们安装到 `/usr/share/doc/start-flake-shell/examples`。
+
+### Flake Shell 会话
+`flake-shell-session` 软件包会在显示管理器中添加 **Flake Shell** 会话。它启动 flakewm 合成器，并以 start-flake-shell 作为会话进程，因此会话的生命周期与 start-flake-shell 完全一致：
+* **注销**：运行 `start-flake-shell --quit`（例如在 flakewm 中绑定到快捷键）。应用会先被关闭，然后是 flakewm，之后回到显示管理器。
+* 如果 **flakewm 退出或崩溃**，start-flake-shell 会关闭所有应用，而不是在没有显示的情况下不断重启它们。
+
+从源码安装时，先把 start-flake-shell 安装到相同的前缀下，然后运行：
+```sh
+bazel run //:install_session -- --prefix=/usr --destdir=DIR
+```
 
 ## 开发
 日常开发也可以用 Cargo（`cargo build`、`cargo test`）。提交合并请求前，请运行与 CI 相同的检查：

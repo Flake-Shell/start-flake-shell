@@ -3,6 +3,7 @@
 #   bazel build --config=release //:start-flake-shell   # the launcher
 #   bazel test //...                                     # the tests
 #   bazel run --config=release //:install -- --prefix=/usr --destdir=DIR
+#   bazel run //:install_session -- --prefix=/usr --destdir=DIR
 
 load("@crates//:defs.bzl", "aliases", "all_crate_deps")
 load("@rules_rust//cargo:defs.bzl", "extract_cargo_lints")
@@ -64,4 +65,13 @@ sh_binary(
         ":examples",
         ":start-flake-shell",
     ],
+)
+
+# The display manager session that runs start-flake-shell on flakewm (the
+# flake-shell-session package):
+#   bazel run //:install_session -- [--prefix=/usr/local] [--destdir=DIR]
+sh_binary(
+    name = "install_session",
+    srcs = ["//bazel:install_session.sh"],
+    data = glob(["session/*"]),
 )

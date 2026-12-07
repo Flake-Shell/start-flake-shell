@@ -1,0 +1,7 @@
+[Desktop Entry]
+Name=Flake Shell
+Comment=Flake Shell on the flakewm compositor
+Exec=@PREFIX@/bin/flake-shell-session
+TryExec=flakewm
+Type=Application
+DesktopNames=FlakeShell
