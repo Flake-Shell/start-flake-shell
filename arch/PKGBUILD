@@ -11,6 +11,9 @@ depends=(
     'glibc'
     'gcc-libs'
 )
+optdepends=(
+    'flake-top-panel: started by the default configuration'
+)
 
 makedepends_x86_64=('bazel')
 options=('!debug')

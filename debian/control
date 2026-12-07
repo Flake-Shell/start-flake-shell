@@ -14,4 +14,6 @@ Package: start-flake-shell
 Architecture: any
 Depends: ${shlibs:Depends},
  ${misc:Depends}
+# The default configuration starts flake-top-panel.
+Recommends: flake-top-panel
 Description: Startup application launcher and watcher for Flake Shell.

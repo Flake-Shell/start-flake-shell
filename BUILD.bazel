@@ -33,6 +33,11 @@ rust_test(
         normal_dev = True,
         proc_macro_dev = True,
     ),
+    # Read by include_str! in the tests of the shipped configurations.
+    compile_data = [
+        "data/startup_config.star",
+        "examples/advanced_startup_config.star",
+    ],
     crate = ":start-flake-shell",
     lint_config = ":cargo_lints",
     proc_macro_deps = all_crate_deps(proc_macro_dev = True),
@@ -47,7 +52,7 @@ filegroup(
     srcs = glob(["examples/*.star"]),
 )
 
-# Copies the launcher and the example configurations into a prefix:
+# Copies the launcher, the default configuration and the examples into a prefix:
 #   bazel run --config=release //:install -- [--prefix=/usr/local] [--destdir=DIR]
 # or, to install as root without running Bazel as root:
 #   bazel build --config=release //:install && sudo bazel-bin/install
@@ -55,6 +60,7 @@ sh_binary(
     name = "install",
     srcs = ["//bazel:install.sh"],
     data = [
+        "data/startup_config.star",
         ":examples",
         ":start-flake-shell",
     ],

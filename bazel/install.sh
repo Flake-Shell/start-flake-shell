@@ -41,6 +41,14 @@ root="$destdir$prefix"
 
 install -Dm755 "$src/start-flake-shell" "$root/bin/start-flake-shell"
 
+# The default configuration. start-flake-shell reads it from
+# /usr/share/flake-shell only, whatever the prefix.
+install -Dm644 "$src/data/startup_config.star" "$root/share/flake-shell/startup_conf.star"
+if [[ "$prefix" != /usr ]]; then
+  echo "install: note: start-flake-shell reads /usr/share/flake-shell/startup_conf.star;" \
+    "the copy under $prefix is not used (install with --prefix=/usr for that)" >&2
+fi
+
 # Example startup configurations; -L: the runfiles are symlinks to the sources.
 examples_dir="$root/share/doc/start-flake-shell/examples"
 rm -rf "$examples_dir"
