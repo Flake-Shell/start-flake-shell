@@ -1,0 +1,22 @@
+# Load build:linux / build:macos etc. automatically for the host OS.
+common --enable_platform_specific_config
+
+# Bazel's auto-detected C++ toolchain links with gold when it is installed;
+# rustc warns that gold is deprecated, so use GNU ld (bfd) instead.
+build:linux --linkopt=-fuse-ld=bfd
+
+# Show the output of failing tests.
+test --test_output=errors
+
+# Clippy: `bazel build --config=clippy //...`
+# Warnings are errors, matching `./lint-code`.
+build:clippy --aspects=@rules_rust//rust:defs.bzl%rust_clippy_aspect
+build:clippy --output_groups=+clippy_checks
+build:clippy --@rules_rust//rust/settings:clippy_flag=-Dwarnings
+
+# rustfmt: `bazel build --config=rustfmt //...` fails on unformatted files.
+build:rustfmt --aspects=@rules_rust//rust:defs.bzl%rustfmt_aspect
+build:rustfmt --output_groups=+rustfmt_checks
+
+# Per-user settings, not checked in.
+try-import %workspace%/user.bazelrc
