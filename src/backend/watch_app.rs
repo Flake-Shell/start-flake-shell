@@ -28,10 +28,10 @@ use super::launch_app;
 /// If the app exits multiple times within this window, each rapid restart consumes one attempt.
 const CRASH_WINDOW_SECS: u64 = 10;
 
-/// Number of rapid exits within CRASH_WINDOW_SECS that constitute a crash storm.
+/// Number of rapid exits within `CRASH_WINDOW_SECS` that constitute a crash storm.
 const CRASH_THRESHOLD: u32 = 3;
 
-/// Watches a child process and restarts it according to the AppDef policy.
+/// Watches a child process and restarts it according to the `AppDef` policy.
 ///
 /// # Behavior
 ///
@@ -40,8 +40,8 @@ const CRASH_THRESHOLD: u32 = 3;
 ///   - `timeout`: seconds to wait before restarting.
 ///   - `attempt`: remaining retry budget (-1 = unlimited, 0 = stop, >0 = limited).
 ///   - Crash storm detection: if the app exits `CRASH_THRESHOLD` times within
-///     CRASH_WINDOW_SECS, each subsequent restart consumes one attempt.
-///   - Stable running (>= CRASH_WINDOW_SECS) resets the attempt budget.
+///     `CRASH_WINDOW_SECS`, each subsequent restart consumes one attempt.
+///   - Stable running (>= `CRASH_WINDOW_SECS`) resets the attempt budget.
 ///
 /// # Errors
 ///
@@ -95,8 +95,8 @@ mod tests {
     use std::process::Command;
 
     /// Helper: create a Child that exits immediately with success.
-    fn spawn_true() -> Child {
-        Command::new("true").spawn().expect("failed to spawn true")
+    fn spawn_true() -> Result<Child> {
+        Ok(Command::new("true").spawn()?)
     }
 
     #[test]
@@ -108,7 +108,7 @@ mod tests {
             timeout: 3,
             attempt: -1,
         };
-        let child = spawn_true();
+        let child = spawn_true()?;
         watch(&app, child)?;
         Ok(())
     }
@@ -122,14 +122,14 @@ mod tests {
             timeout: 0,
             attempt: 0,
         };
-        let child = spawn_true();
+        let child = spawn_true()?;
         // Should exit immediately because attempts = 0 and it exits rapidly.
         watch(&app, child)?;
         Ok(())
     }
 
     #[test]
-    fn test_watch_stable_run_resets_budget() -> Result<()> {
+    fn test_watch_stable_run_resets_budget() {
         // Run a process that sleeps 11 seconds (stable), then exits.
         // Budget should reset, so even if it exits, it should attempt restart.
         // We use attempt = 1 to verify it consumes one attempt after stable run.
@@ -147,6 +147,5 @@ mod tests {
         // Just verify the AppDef is constructed correctly.
         assert!(app.watch);
         assert_eq!(app.attempt, 1);
-        Ok(())
     }
 }

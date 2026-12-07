@@ -20,7 +20,7 @@ use anyhow::{Context, Result};
 
 use super::config_reader::AppDef;
 
-/// Launch an application defined in the startup configuration as AppDef.
+/// Launch an application defined in the startup configuration as `AppDef`.
 ///
 /// # Errors
 ///
@@ -59,7 +59,7 @@ mod tests {
         };
         let mut child = launch(&app)?;
         let status = child.wait()?;
-        assert!(status.success());
+        anyhow::ensure!(status.success(), "`true` exited with {status}");
         Ok(())
     }
 
@@ -74,7 +74,7 @@ mod tests {
         };
         let mut child = launch(&app)?;
         let status = child.wait()?;
-        assert!(status.success());
+        anyhow::ensure!(status.success(), "`echo` exited with {status}");
         Ok(())
     }
 }
