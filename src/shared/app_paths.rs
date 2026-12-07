@@ -17,7 +17,7 @@
 use std::path::PathBuf;
 
 /// The system-wide startup config path.
-pub const SYSTEM_CONFIG_PATH: &str = "/usr/local/share/flake-shell/startup_conf.star";
+pub const SYSTEM_CONFIG_PATH: &str = "/usr/share/flake-shell/startup_conf.star";
 
 /// The user-defined config path, needed to be appended after absolute path of $HOME.
 const USER_CONFIG_SUFFIX: &str = ".local/share/flake-shell/startup_conf.star";

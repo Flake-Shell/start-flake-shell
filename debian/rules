@@ -1,0 +1,25 @@
+#!/usr/bin/make -f
+
+# Built with Bazel, of which Debian and Ubuntu ship no recent version: put bazel (or
+# Bazelisk, see scripts/install_bazelisk.sh) on PATH first.
+BAZEL ?= bazel
+BAZEL_FLAGS = --config=release
+
+%:
+	dh $@
+
+override_dh_auto_configure:
+
+override_dh_auto_build:
+	$(BAZEL) build $(BAZEL_FLAGS) //:install
+
+override_dh_auto_test:
+ifeq (,$(filter nocheck,$(DEB_BUILD_OPTIONS)))
+	$(BAZEL) test $(BAZEL_FLAGS) //...
+endif
+
+override_dh_auto_install:
+	$(BAZEL) run $(BAZEL_FLAGS) //:install -- --prefix=/usr --destdir=$(CURDIR)/debian/start-flake-shell
+
+override_dh_auto_clean:
+	rm -f bazel-bin bazel-out bazel-testlogs bazel-start-flake-shell

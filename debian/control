@@ -1,0 +1,19 @@
+Source: start-flake-shell
+Section: utils
+Priority: optional
+Maintainer: CharOfString <root@charofstring.cc>
+# Also needs a recent bazel on PATH: see debian/rules. Bazel downloads the Rust
+# toolchain and the crates in Cargo.lock itself.
+Build-Depends: debhelper-compat (= 13),
+ build-essential
+Standards-Version: 4.7.0
+Homepage: https://github.com/Flake-Shell/start-flake-shell
+Rules-Requires-Root: no
+
+Package: start-flake-shell
+Architecture: any
+Depends: ${shlibs:Depends},
+ ${misc:Depends}
+# The default configuration starts flake-top-panel.
+Recommends: flake-top-panel
+Description: Startup application launcher and watcher for Flake Shell.

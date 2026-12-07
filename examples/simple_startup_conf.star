@@ -2,7 +2,7 @@
 #
 # This file defines which applications should be launched at startup.
 # Place this file at:
-#   - System-wide: /usr/local/share/flake-shell/startup_conf.star
+#   - System-wide: /usr/share/flake-shell/startup_conf.star
 #   - User-local:  ~/.local/share/flake-shell/startup_conf.star
 #
 # User-local config always overrides system-wide entries with the same app name.

@@ -250,4 +250,53 @@ app("discord", watch = True)
         assert!(apps[2].watch);
         Ok(())
     }
+
+    /// The default configuration that the packages install must stay valid.
+    #[test]
+    fn test_default_config() -> anyhow::Result<()> {
+        let apps = parse_star(include_str!("../../data/startup_config.star"))?;
+        assert_eq!(apps.len(), 1);
+        assert_eq!(apps[0].name, "flake-top-panel");
+        assert_eq!(apps[0].args, Vec::<String>::new());
+        assert!(apps[0].watch);
+        assert_eq!(apps[0].timeout, DEFAULT_TIMEOUT_SECS);
+        assert_eq!(apps[0].attempt, -1);
+        Ok(())
+    }
+
+    /// The default configuration's helpers pass every field of an entry to `app()`.
+    #[test]
+    fn test_default_config_passes_every_field() -> anyhow::Result<()> {
+        let default = include_str!("../../data/startup_config.star");
+        let call = "launch(GROUPS, ENABLED)";
+        assert_eq!(default.matches(call).count(), 1);
+        let apps = parse_star(&default.replace(
+            call,
+            r#"launch({"g": [{"name": "x", "args": ["-a"], "watch": True, "timeout": 10, "attempt": 3}]}, ["g"])"#,
+        ))?;
+        assert_eq!(apps.len(), 1);
+        assert_eq!(apps[0].name, "x");
+        assert_eq!(apps[0].args, vec!["-a"]);
+        assert!(apps[0].watch);
+        assert_eq!(apps[0].timeout, 10);
+        assert_eq!(apps[0].attempt, 3);
+        Ok(())
+    }
+
+    /// The advanced example that the packages install must stay valid.
+    #[test]
+    fn test_advanced_example() -> anyhow::Result<()> {
+        let apps = parse_star(include_str!("../../examples/advanced_startup_config.star"))?;
+        let names: Vec<&str> = apps.iter().map(|a| a.name.as_str()).collect();
+        assert_eq!(
+            names,
+            ["waybar", "swayidle", "swaylock", "kitty", "firefox"]
+        );
+        assert_eq!(apps[1].args, vec!["-w", "-t", "300"]);
+        assert!(apps[2].watch);
+        assert_eq!(apps[2].args, vec!["-f", "--clock"]);
+        assert_eq!(apps[2].timeout, DEFAULT_TIMEOUT_SECS);
+        assert_eq!(apps[2].attempt, DEFAULT_ATTEMPT);
+        Ok(())
+    }
 }

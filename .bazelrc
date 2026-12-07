@@ -5,6 +5,9 @@ common --enable_platform_specific_config
 # rustc warns that gold is deprecated, so use GNU ld (bfd) instead.
 build:linux --linkopt=-fuse-ld=bfd
 
+# Release builds: bazel build --config=release //:start-flake-shell
+common:release --compilation_mode=opt
+
 # Show the output of failing tests.
 test --test_output=errors
 

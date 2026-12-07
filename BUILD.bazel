@@ -1,6 +1,13 @@
+# start-flake-shell
+#
+#   bazel build --config=release //:start-flake-shell   # the launcher
+#   bazel test //...                                     # the tests
+#   bazel run --config=release //:install -- --prefix=/usr --destdir=DIR
+
 load("@crates//:defs.bzl", "aliases", "all_crate_deps")
 load("@rules_rust//cargo:defs.bzl", "extract_cargo_lints")
 load("@rules_rust//rust:defs.bzl", "rust_binary", "rust_test")
+load("@rules_shell//shell:sh_binary.bzl", "sh_binary")
 
 # Apply the same [lints] table that Cargo uses.
 extract_cargo_lints(
@@ -26,9 +33,35 @@ rust_test(
         normal_dev = True,
         proc_macro_dev = True,
     ),
+    # Read by include_str! in the tests of the shipped configurations.
+    compile_data = [
+        "data/startup_config.star",
+        "examples/advanced_startup_config.star",
+    ],
     crate = ":start-flake-shell",
     lint_config = ":cargo_lints",
     proc_macro_deps = all_crate_deps(proc_macro_dev = True),
     size = "small",
     deps = all_crate_deps(normal_dev = True),
+)
+
+# ---------- Installation ----------
+
+filegroup(
+    name = "examples",
+    srcs = glob(["examples/*.star"]),
+)
+
+# Copies the launcher, the default configuration and the examples into a prefix:
+#   bazel run --config=release //:install -- [--prefix=/usr/local] [--destdir=DIR]
+# or, to install as root without running Bazel as root:
+#   bazel build --config=release //:install && sudo bazel-bin/install
+sh_binary(
+    name = "install",
+    srcs = ["//bazel:install.sh"],
+    data = [
+        "data/startup_config.star",
+        ":examples",
+        ":start-flake-shell",
+    ],
 )

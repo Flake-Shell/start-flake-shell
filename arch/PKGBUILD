@@ -1,0 +1,40 @@
+# Maintainer: CharOfString <root@charofstring.cc>
+
+pkgname=start-flake-shell
+pkgver=0.1.0
+pkgrel=1
+pkgdesc="Startup application launcher and watcher for Flake Shell"
+arch=('x86_64' 'aarch64')
+url="https://github.com/Flake-Shell/start-flake-shell"
+license=('GPL-3.0-or-later')
+depends=(
+    'glibc'
+    'gcc-libs'
+)
+optdepends=(
+    'flake-top-panel: started by the default configuration'
+)
+
+makedepends_x86_64=('bazel')
+options=('!debug')
+source=()
+sha256sums=()
+
+_srcroot() {
+    realpath "$startdir/.."
+}
+
+build() {
+    cd "$(_srcroot)"
+    bazel build --config=release //:install
+}
+
+check() {
+    cd "$(_srcroot)"
+    bazel test --config=release //...
+}
+
+package() {
+    cd "$(_srcroot)"
+    bazel run --config=release //:install -- --prefix=/usr --destdir="$pkgdir"
+}

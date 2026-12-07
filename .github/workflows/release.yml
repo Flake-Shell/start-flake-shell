@@ -1,0 +1,67 @@
+# ---------------------------------------------------------------
+# GitHub Actions — Release
+#
+# On any tag: build every package, then publish them on the GitHub
+# Release of that tag (created if missing), with the release text
+# replaced by the changelog since the previous tag.
+# ---------------------------------------------------------------
+
+name: Release
+
+on:
+  push:
+    tags: ["**"]
+
+permissions:
+  contents: read
+
+jobs:
+  deb:
+    uses: ./.github/workflows/build-deb.yml
+
+  arch:
+    uses: ./.github/workflows/build-arch-pkg.yml
+
+  release:
+    name: Publish the release
+    needs: [deb, arch]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+
+    steps:
+      # For .github/tag-changelog-config.js only.
+      - name: Checkout repository
+        uses: actions/checkout@v7
+        with:
+          sparse-checkout: .github
+
+      - name: Download packages
+        uses: actions/download-artifact@v8
+        with:
+          path: release
+          merge-multiple: true
+
+      # Debug symbols stay in the build artifacts only.
+      - name: Drop debug symbol packages
+        run: |
+          find release -type f \( -name '*-dbgsym_*' -o -name '*.ddeb' \
+            -o -name '*-debug-*.pkg.tar.*' \) -print -delete
+          ls -l release
+
+      # Compares the two highest semver tags through the GitHub API.
+      - name: Generate the changelog
+        id: changelog
+        uses: loopwerk/tag-changelog@v1
+        with:
+          token: ${{ secrets.GITHUB_TOKEN }}
+          config_file: .github/tag-changelog-config.js
+
+      - name: Publish the release
+        uses: softprops/action-gh-release@v3
+        with:
+          tag_name: ${{ github.ref_name }}
+          name: ${{ github.ref_name }}
+          body: ${{ steps.changelog.outputs.changes }}
+          files: release/*
+          fail_on_unmatched_files: true

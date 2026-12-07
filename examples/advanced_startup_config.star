@@ -19,17 +19,13 @@ GROUPS = {
 ENABLED = ["desktop", "idle", "apps"]
 
 def _spawn(spec):
-    name = spec["name"]
-    args = spec.get("args")
-    watch = spec.get("watch", False)
-    if args and watch:
-        app(name, args = args, watch = True)
-    elif args:
-        app(name, args = args)
-    elif watch:
-        app(name, watch = True)
-    else:
-        app(name)
+    app(
+        spec["name"],
+        args = spec.get("args", []),
+        watch = spec.get("watch", False),
+        timeout = spec.get("timeout", 3),
+        attempt = spec.get("attempt", -1),
+    )
 
 def _check_unique(groups, enabled):
     seen = {}
