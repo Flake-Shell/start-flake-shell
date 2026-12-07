@@ -12,8 +12,27 @@
 // You should have received a copy of the GNU General Public License along with this software. If
 // not, see <https://www.gnu.org/licenses/>.
 
-//! Start Flake Shell - main entry point.
+//! The main entry point of start-flake-shell.
 
+#[macro_use]
+extern crate starlark;
+
+mod backend;
+mod shared;
+
+/// Main entry that loads startup config.
 fn main() {
-    println!("Hello, world!");
+    match backend::config_reader::load_startup_configs() {
+        Ok(apps) => {
+            for cur_app in &apps {
+                println!(
+                    "Launch config hit -> app: {} | args: {:?} | watch: {} | timeout: {}s | attempt: {}",
+                    cur_app.name, cur_app.args, cur_app.watch, cur_app.timeout, cur_app.attempt
+                );
+            }
+        }
+        Err(e) => {
+            eprintln!("Failed to load startup config: {e:#}");
+        }
+    }
 }
