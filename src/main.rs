@@ -14,25 +14,49 @@
 
 //! The main entry point of start-flake-shell.
 
+use std::thread;
+
 #[macro_use]
 extern crate starlark;
 
 mod backend;
 mod shared;
 
-/// Main entry that loads startup config.
+/// Main entry that loads startup config, launches each app, and watches them.
 fn main() {
-    match backend::config_reader::load_startup_configs() {
-        Ok(apps) => {
-            for cur_app in &apps {
-                println!(
-                    "Launch config hit -> app: {} | args: {:?} | watch: {} | timeout: {}s | attempt: {}",
-                    cur_app.name, cur_app.args, cur_app.watch, cur_app.timeout, cur_app.attempt
-                );
-            }
-        }
+    let apps = match backend::config_reader::load_startup_configs() {
+        Ok(apps) => apps,
         Err(e) => {
             eprintln!("Failed to load startup config: {e:#}");
+            return;
         }
+    };
+
+    let mut handles = Vec::with_capacity(apps.len());
+
+    for app in apps {
+        println!(
+            "Launching -> {} | args: {:?} | watch: {} | timeout: {}s | attempt: {}",
+            app.name, app.args, app.watch, app.timeout, app.attempt
+        );
+
+        let child = match backend::launch_app::launch(&app) {
+            Ok(c) => c,
+            Err(e) => {
+                eprintln!("Failed to launch `{}`: {e:#}", app.name);
+                continue;
+            }
+        };
+
+        let handle = thread::spawn(move || {
+            if let Err(e) = backend::watch_app::watch(&app, child) {
+                eprintln!("Watch error for `{}`: {e:#}", app.name);
+            }
+        });
+        handles.push(handle);
+    }
+
+    for handle in handles {
+        let _ = handle.join();
     }
 }
