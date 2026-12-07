@@ -1,0 +1,34 @@
+[package]
+name = "start-flake-shell"
+version = "0.1.0"
+edition = "2024"
+
+[dependencies]
+
+[lints.rust]
+# Core correctness and safety lints
+unsafe_code = "deny"
+unused = { level = "warn", priority = -1 }
+missing_docs = "warn"
+
+[lints.clippy]
+# Google-style enforced lints
+pedantic = { level = "warn", priority = -1 }
+nursery = { level = "warn", priority = -1 }
+
+# Explicitly deny unsafe patterns
+undocumented_unsafe_blocks = "deny"
+panic = "warn"
+unwrap_used = "warn"
+expect_used = "warn"
+panic_in_result_fn = "warn"
+
+# Style consistency
+module_name_repetitions = "warn"
+missing_panics_doc = "warn"
+missing_errors_doc = "warn"
+
+# Performance & idioms
+perf = { level = "warn", priority = -1 }
+complexity = { level = "warn", priority = -1 }
+
