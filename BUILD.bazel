@@ -1,0 +1,34 @@
+load("@crates//:defs.bzl", "aliases", "all_crate_deps")
+load("@rules_rust//cargo:defs.bzl", "extract_cargo_lints")
+load("@rules_rust//rust:defs.bzl", "rust_binary", "rust_test")
+
+# Apply the same [lints] table that Cargo uses.
+extract_cargo_lints(
+    name = "cargo_lints",
+    manifest = "Cargo.toml",
+)
+
+rust_binary(
+    name = "start-flake-shell",
+    srcs = glob(["src/**/*.rs"]),
+    aliases = aliases(),
+    crate_root = "src/main.rs",
+    lint_config = ":cargo_lints",
+    proc_macro_deps = all_crate_deps(proc_macro = True),
+    visibility = ["//visibility:public"],
+    deps = all_crate_deps(normal = True),
+)
+
+# Unit tests (#[cfg(test)] modules) of the binary crate.
+rust_test(
+    name = "start-flake-shell_test",
+    aliases = aliases(
+        normal_dev = True,
+        proc_macro_dev = True,
+    ),
+    crate = ":start-flake-shell",
+    lint_config = ":cargo_lints",
+    proc_macro_deps = all_crate_deps(proc_macro_dev = True),
+    size = "small",
+    deps = all_crate_deps(normal_dev = True),
+)

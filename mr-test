@@ -58,6 +58,8 @@ run_check 'Linting' lint cargo clippy --all-targets --all-features --locked -- -
 run_check 'Code style' format ./format-code --check
 run_check 'License headers' license env COPYRIGHT_EMAIL=root@charofstring.cc ./update-header --check
 run_check 'Compilation' compile cargo check --all-targets --all-features --locked
+run_check 'Bazel build' bazel-build bazel build --lockfile_mode=error //...
+run_check 'Bazel tests' bazel-test bazel test --lockfile_mode=error //...
 
 printf '\n=== M.R. check report ===\n'
 for i in "${!names[@]}"; do

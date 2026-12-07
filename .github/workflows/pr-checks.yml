@@ -43,3 +43,18 @@ jobs:
 
       - name: Check compilation
         run: cargo check --all-targets --all-features --locked
+
+      # Bazelisk reads .bazelversion; cache it plus downloads and build outputs.
+      - name: Set up Bazel
+        uses: bazel-contrib/setup-bazel@0.19.2
+        with:
+          bazelisk-cache: true
+          disk-cache: ${{ github.workflow }}
+          repository-cache: true
+
+      # --lockfile_mode=error fails if MODULE.bazel.lock is stale, like cargo --locked.
+      - name: Check Bazel build
+        run: bazel build --lockfile_mode=error //...
+
+      - name: Check Bazel tests
+        run: bazel test --lockfile_mode=error //...
