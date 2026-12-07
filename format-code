@@ -7,33 +7,42 @@ cd -- "$ROOT"
 
 usage() {
     cat <<'HELP'
-Usage: ./lint-code
+Usage: ./format-code [--check]
 
-Lint all workspace packages, targets, and features with cargo clippy.
-Treat warnings as errors; do not modify source files.
+Format Rust code in all workspace packages with cargo fmt.
+--check checks formatting without modifying files.
 
 Install dependencies with rustup:
-  rustup component add clippy
+  rustup component add rustfmt
 HELP
 }
 
-if (( $# > 0 )); then
-    if (( $# == 1 )) && [[ "$1" == '-h' || "$1" == '--help' ]]; then
-        usage
-        exit 0
-    fi
+if (( $# > 1 )); then
     usage >&2
     exit 2
 fi
+
+args=()
+case "${1:-}" in
+    '')
+        if (( $# != 0 )); then
+            usage >&2
+            exit 2
+        fi
+        ;;
+    --check) args+=(--check) ;;
+    -h|--help) usage; exit 0 ;;
+    *) usage >&2; exit 2 ;;
+esac
 
 if ! command -v cargo >/dev/null 2>&1; then
     echo 'Error: cargo is not installed or not on PATH.' >&2
     exit 127
 fi
 
-if ! cargo clippy --version >/dev/null 2>&1; then
-    echo 'Error: cargo clippy is unavailable. Install Clippy: rustup component add clippy' >&2
+if ! cargo fmt --version >/dev/null 2>&1; then
+    echo 'Error: cargo fmt is unavailable. Install rustfmt: rustup component add rustfmt' >&2
     exit 1
 fi
 
-exec cargo clippy --workspace --all-targets --all-features -- -D warnings
+exec cargo fmt --all "${args[@]}"
