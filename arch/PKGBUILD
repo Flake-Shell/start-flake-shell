@@ -2,7 +2,7 @@
 
 pkgbase=start-flake-shell
 pkgname=('start-flake-shell' 'flake-shell-session')
-pkgver=0.1.0
+pkgver=1.0.0
 pkgrel=1
 pkgdesc="Startup application launcher and watcher for Flake Shell"
 arch=('x86_64' 'aarch64')
