@@ -1,0 +1,83 @@
+# ---------------------------------------------------------------
+# GitHub Actions — Build Debian packages (.deb)
+# ---------------------------------------------------------------
+
+name: Build Debian Package
+
+on:
+  # By hand with "Run workflow", or from release.yml when any tag is pushed.
+  workflow_dispatch:
+  workflow_call:
+
+permissions:
+  contents: read
+
+jobs:
+  build-deb:
+    name: ${{ matrix.distro.name }} (.deb) [${{ matrix.arch }}]
+    runs-on: ${{ matrix.runner }}
+    container:
+      image: ${{ matrix.distro.image }}
+    env:
+      DEBIAN_FRONTEND: noninteractive
+
+    strategy:
+      fail-fast: false
+      matrix:
+        distro:
+          - name: Debian 13
+            image: debian:trixie
+            codename: trixie
+            suffix: debian13
+          - name: Ubuntu 26.04
+            image: ubuntu:26.04
+            codename: resolute
+            suffix: ubuntu26.04
+        arch: [amd64, arm64]
+        include:
+          - arch: amd64
+            runner: ubuntu-latest
+          - arch: arm64
+            runner: ubuntu-24.04-arm
+
+    steps:
+      - name: Install packaging tools
+        run: |
+          apt-get update
+          apt-get install -y --no-install-recommends \
+            ca-certificates curl git devscripts dpkg-dev debhelper build-essential
+
+      - name: Checkout repository
+        uses: actions/checkout@v7
+
+      - name: Install build dependencies
+        run: apt-get build-dep -y ./
+
+      # Debian and Ubuntu ship no recent Bazel.
+      - name: Install Bazel
+        run: scripts/install_bazelisk.sh
+
+      - name: Tag the version with the distribution
+        env:
+          DEBFULLNAME: CharOfString
+          DEBEMAIL: root@charofstring.cc
+        run: |
+          version="$(dpkg-parsechangelog -S Version)+${{ matrix.distro.suffix }}"
+          dch --newversion "$version" --distribution "${{ matrix.distro.codename }}" \
+            --force-distribution "Build for ${{ matrix.distro.name }}."
+
+      - name: Build .deb package
+        run: |
+          chmod +x debian/rules
+          dpkg-buildpackage -us -uc -b
+          mkdir -p deb-output
+          find .. -maxdepth 1 -name '*.deb' -exec cp {} deb-output/ \;
+          ls -l deb-output
+
+      - name: Upload package artifacts
+        uses: actions/upload-artifact@v7
+        with:
+          name: start-flake-shell-deb-${{ matrix.distro.suffix }}-${{ matrix.arch }}
+          path: deb-output/
+          if-no-files-found: error
+          retention-days: 30

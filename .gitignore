@@ -36,3 +36,16 @@ arch/*.log
 # Bazel
 /bazel-*
 /user.bazelrc
+
+# Debhelper output
+debian/start-flake-shell/
+debian/.debhelper/
+debian/debhelper-build-stamp
+debian/files
+debian/*.substvars
+debian/*.debhelper.log
+deb-output/
+
+# Arch build
+arch/*
+!arch/PKGBUILD

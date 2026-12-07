@@ -1,0 +1,146 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+# Run from the project root, even when invoked from another directory.
+ROOT="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
+cd -- "$ROOT"
+
+usage() {
+    cat <<'HELP'
+Usage: ./bump-version VERSION
+
+Set the version of start-flake-shell everywhere it is recorded:
+  Cargo.toml (and Cargo.lock), MODULE.bazel (and MODULE.bazel.lock),
+  debian/changelog and arch/PKGBUILD.
+
+VERSION is X.Y.Z, or X.Y.Z-N to rebuild the same upstream version as package
+revision N (default 1). It must be newer than the current version.
+
+The new debian/changelog entry lists the commit subjects since the last tag.
+Its maintainer is the Maintainer of debian/control; set DEBFULLNAME and
+DEBEMAIL to override it.
+HELP
+}
+
+if (( $# != 1 )); then
+    usage >&2
+    exit 2
+fi
+case "$1" in
+    -h|--help) usage; exit 0 ;;
+esac
+
+version="$1"
+if [[ ! "$version" =~ ^(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)(-([1-9][0-9]*))?$ ]]; then
+    printf 'Error: Invalid version: %s (expected X.Y.Z or X.Y.Z-N)\n' "$version" >&2
+    exit 2
+fi
+upstream="${version%%-*}"
+revision="${BASH_REMATCH[5]:-1}"
+full="$upstream-$revision"
+
+for tool in cargo bazel git; do
+    if ! command -v "$tool" >/dev/null 2>&1; then
+        printf 'Error: %s is not installed or not on PATH.\n' "$tool" >&2
+        exit 127
+    fi
+done
+
+# The current version, as the newest debian/changelog entry records it.
+current="$(sed -nE '1s/^start-flake-shell \(([^)]+)\).*/\1/p' debian/changelog)"
+if [[ -z "$current" ]]; then
+    echo 'Error: Cannot read the current version from debian/changelog.' >&2
+    exit 1
+fi
+if [[ "$full" == "$current" ]]; then
+    printf 'Error: The version is already %s.\n' "$current" >&2
+    exit 1
+fi
+if [[ "$(printf '%s\n%s\n' "$current" "$full" | sort -V | tail -n1)" != "$full" ]]; then
+    printf 'Error: %s is older than the current version %s.\n' "$full" "$current" >&2
+    exit 1
+fi
+
+# Maintainer for the changelog trailer: DEBFULLNAME/DEBEMAIL, else debian/control.
+maintainer="$(sed -nE 's/^Maintainer: *//p' debian/control)"
+name="${DEBFULLNAME:-${maintainer% <*}}"
+email="${DEBEMAIL:-$(sed -nE 's/.*<([^>]+)>.*/\1/p' <<<"$maintainer")}"
+if [[ -z "$name" || -z "$email" ]]; then
+    echo 'Error: Set DEBFULLNAME and DEBEMAIL, or a Maintainer in debian/control.' >&2
+    exit 1
+fi
+
+# Changelog entries: commit subjects since the last tag or the last bump
+# commit, whichever is newer, oldest first and without merges.
+range=HEAD
+if last_tag="$(git describe --tags --abbrev=0 2>/dev/null)"; then
+    range="$last_tag..HEAD"
+fi
+subjects=()
+while IFS= read -r subject; do
+    if [[ "$subject" =~ ^bump(\(|:) ]]; then
+        break
+    fi
+    subjects=("$subject" "${subjects[@]}")
+done < <(git log --no-merges --format=%s "$range")
+if (( ${#subjects[@]} == 0 )); then
+    if [[ "$upstream" == "${current%%-*}" ]]; then
+        subjects=("Package revision $revision.")
+    else
+        subjects=("New upstream release $upstream.")
+    fi
+fi
+
+# Cargo.toml: the version of [package] only.
+sed -i -E '/^\[package\]/,/^\[/ s/^version = "[^"]*"/version = "'"$upstream"'"/' Cargo.toml
+# Cargo.lock: refresh this package's entry without touching dependencies.
+cargo update --workspace --offline --quiet
+
+# MODULE.bazel: the version inside module(...).
+sed -i -E '/^module\(/,/^\)/ s/^( *version = )"[^"]*",/\1"'"$upstream"'",/' MODULE.bazel
+
+# arch/PKGBUILD
+sed -i -E "s/^pkgver=.*/pkgver=$upstream/; s/^pkgrel=.*/pkgrel=$revision/" arch/PKGBUILD
+
+# debian/changelog: prepend the new entry.
+{
+    printf 'start-flake-shell (%s) stable; urgency=medium\n\n' "$full"
+    printf '  * %s\n' "${subjects[@]}"
+    printf '\n -- %s <%s>  %s\n\n' "$name" "$email" "$(LC_ALL=C date -R)"
+    cat debian/changelog
+} > debian/changelog.new
+mv debian/changelog.new debian/changelog
+
+# MODULE.bazel.lock hashes Cargo.toml and Cargo.lock: re-resolve the module graph.
+if ! bazel_log="$(bazel mod deps --lockfile_mode=update 2>&1)"; then
+    printf '%s\n' "$bazel_log" >&2
+    echo 'Error: Updating MODULE.bazel.lock failed; the other files are already bumped.' >&2
+    exit 1
+fi
+
+# Check that every file now carries the new version.
+check() {
+    if ! grep -qE "$2" "$1"; then
+        printf 'Error: %s was not updated; check it by hand.\n' "$1" >&2
+        exit 1
+    fi
+}
+check Cargo.toml "^version = \"$upstream\"$"
+check Cargo.lock "^version = \"$upstream\"$"
+check MODULE.bazel "^ *version = \"$upstream\",$"
+check arch/PKGBUILD "^pkgver=$upstream$"
+check arch/PKGBUILD "^pkgrel=$revision$"
+check debian/changelog "^start-flake-shell \\($full\\)"
+
+printf 'Bumped %s -> %s\n\n' "$current" "$full"
+git status --short -- Cargo.toml Cargo.lock MODULE.bazel MODULE.bazel.lock debian/changelog arch/PKGBUILD
+printf '\nReview debian/changelog and the diff, then commit'
+if (( revision == 1 )); then
+    printf ' and tag, e.g.:\n'
+    printf "  git commit -am 'bump: %s' && git tag v%s\n" "$full" "$upstream"
+else
+    printf ', e.g.:\n'
+    printf "  git commit -am 'bump: %s'\n" "$full"
+    printf 'Tag v%s already names this upstream version, and a tag v%s would sort\n' "$upstream" "$full"
+    printf 'before it as a semver pre-release, which breaks the release changelog.\n'
+fi

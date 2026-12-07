@@ -1,0 +1,6 @@
+# Build and packaging output.
+target
+arch/src
+arch/pkg
+debian/start-flake-shell
+debian/.debhelper
