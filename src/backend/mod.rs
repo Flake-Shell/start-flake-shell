@@ -15,3 +15,5 @@
 //! Module configuration for backend package.
 
 pub mod config_reader;
+pub mod launch_app;
+pub mod watch_app;
