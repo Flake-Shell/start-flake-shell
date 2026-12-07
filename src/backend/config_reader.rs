@@ -30,6 +30,12 @@ use starlark::values::none::NoneType;
 
 use crate::shared::app_paths::{SYSTEM_CONFIG_PATH, user_config_path};
 
+/// Default restart delay in seconds when `watch` is enabled.
+const DEFAULT_TIMEOUT_SECS: i32 = 3;
+
+/// Default attempt budget: -1 means unlimited retries.
+const DEFAULT_ATTEMPT: i32 = -1;
+
 /// Parse application startup entry defined from a starlark configuration file.
 #[derive(Debug, Clone)]
 pub struct AppDef {
@@ -39,9 +45,23 @@ pub struct AppDef {
     pub args: Vec<String>,
     /// Whether the process should be watched (restarted on exit).
     pub watch: bool,
+    /// Seconds to wait before restarting after an exit.
+    ///
+    /// Only effective when [`watch`](Self::watch) is `true`.
+    /// Default: [`DEFAULT_TIMEOUT_SECS`].
+    pub timeout: i32,
+    /// Retry budget after a crash storm (3+ exits within 10 seconds).
+    ///
+    /// - Each restart consumes one attempt.
+    /// - If the process runs stably for 10+ seconds, the budget resets.
+    /// - `0` means no more restart attempts.
+    /// - `-1` means unlimited retries.
+    ///
+    /// Default: [`DEFAULT_ATTEMPT`] (-1, unlimited).
+    pub attempt: i32,
 }
 
-/// Internal collector that gathers app() calls during Starlark evaluation.
+/// Internal collector that gathers `app()` calls during Starlark evaluation.
 #[allow(unsafe_code)]
 #[derive(Debug, Default, ProvidesStaticType)]
 struct AppCollector {
@@ -55,14 +75,24 @@ impl AppCollector {
     }
 }
 
-/// Starlark DSL is customized, the full form is app(name, args = [], watch = False).
+/// Starlark DSL is customized。
+/// The full form is app(name, args = [], watch = False, timeout = 3, attempt = -1).
 #[starlark_module]
 fn startup_dsl(cur_builder: &mut GlobalsBuilder) {
     /// Declare an application to be launched at startup.
+    ///
+    /// # Arguments
+    /// * `name`    - ELF binary name (required).
+    /// * `args`    - list of command-line arguments (default: `[]`).
+    /// * `watch`   - if `True`, restart on exit (default: `False`).
+    /// * `timeout` - seconds to wait before restart, only when `watch=True` (default: `3`).
+    /// * `attempt` - retry budget after crash storm, `-1` for unlimited (default: `-1`).
     fn app(
         name: String,
         #[starlark(default = UnpackList::default())] args: UnpackList<String>,
         #[starlark(default = false)] watch: bool,
+        #[starlark(default = DEFAULT_TIMEOUT_SECS)] timeout: i32,
+        #[starlark(default = DEFAULT_ATTEMPT)] attempt: i32,
         eval: &mut Evaluator,
     ) -> anyhow::Result<NoneType> {
         let collector = eval
@@ -74,13 +104,15 @@ fn startup_dsl(cur_builder: &mut GlobalsBuilder) {
             name,
             args: args.items.into_iter().collect(),
             watch,
+            timeout,
+            attempt,
         });
 
         Ok(NoneType)
     }
 }
 
-/// Evaluate a single .star file and return the list of AppDefs it declares.
+/// Evaluate a single `.star` file and return the list of `AppDef`s it declares.
 fn load_star_file(path: &Path) -> Result<Vec<AppDef>> {
     let content =
         std::fs::read_to_string(path).with_context(|| format!("reading {}", path.display()))?;
@@ -141,53 +173,81 @@ pub fn load_startup_configs() -> Result<Vec<AppDef>> {
 }
 
 #[cfg(test)]
+#[allow(clippy::panic_in_result_fn)]
 mod tests {
     use super::*;
     use std::io::Write;
 
     /// Write a `.star` file to a temp directory and parse it.
-    fn parse_star(content: &str) -> Vec<AppDef> {
-        let dir = tempfile::tempdir().unwrap();
+    fn parse_star(content: &str) -> anyhow::Result<Vec<AppDef>> {
+        let dir = tempfile::tempdir()?;
         let path = dir.path().join("test.star");
         {
-            let mut f = std::fs::File::create(&path).unwrap();
-            f.write_all(content.as_bytes()).unwrap();
+            let mut f = std::fs::File::create(&path)?;
+            f.write_all(content.as_bytes())?;
         }
-        load_star_file(&path).unwrap()
+        load_star_file(&path)
     }
 
     #[test]
-    fn test_single_app_defaults() {
-        let apps = parse_star(r#"app("firefox")"#);
+    fn test_single_app_defaults() -> anyhow::Result<()> {
+        let apps = parse_star(r#"app("firefox")"#)?;
         assert_eq!(apps.len(), 1);
         assert_eq!(apps[0].name, "firefox");
-        assert!(apps[0].args.is_empty());
+        assert_eq!(apps[0].args, Vec::<String>::new());
         assert!(!apps[0].watch);
+        assert_eq!(apps[0].timeout, DEFAULT_TIMEOUT_SECS);
+        assert_eq!(apps[0].attempt, DEFAULT_ATTEMPT);
+        Ok(())
     }
 
     #[test]
-    fn test_app_with_args_and_watch() {
-        let apps = parse_star(r#"app("kitty", args = ["--title", "main"], watch = True)"#);
+    fn test_app_with_args_and_watch() -> anyhow::Result<()> {
+        let apps = parse_star(r#"app("kitty", args = ["--title", "main"], watch = True)"#)?;
         assert_eq!(apps.len(), 1);
         assert_eq!(apps[0].name, "kitty");
         assert_eq!(apps[0].args, vec!["--title", "main"]);
         assert!(apps[0].watch);
+        assert_eq!(apps[0].timeout, DEFAULT_TIMEOUT_SECS);
+        assert_eq!(apps[0].attempt, DEFAULT_ATTEMPT);
+        Ok(())
     }
 
     #[test]
-    fn test_multiple_apps() {
+    fn test_app_with_timeout_and_attempt() -> anyhow::Result<()> {
+        let apps = parse_star(r#"app("server", watch = True, timeout = 10, attempt = 5)"#)?;
+        assert_eq!(apps.len(), 1);
+        assert_eq!(apps[0].name, "server");
+        assert!(apps[0].watch);
+        assert_eq!(apps[0].timeout, 10);
+        assert_eq!(apps[0].attempt, 5);
+        Ok(())
+    }
+
+    #[test]
+    fn test_app_with_unlimited_attempt() -> anyhow::Result<()> {
+        let apps = parse_star(r#"app("daemon", watch = True, timeout = 5, attempt = -1)"#)?;
+        assert_eq!(apps.len(), 1);
+        assert_eq!(apps[0].timeout, 5);
+        assert_eq!(apps[0].attempt, -1);
+        Ok(())
+    }
+
+    #[test]
+    fn test_multiple_apps() -> anyhow::Result<()> {
         let apps = parse_star(
             r#"
 app("firefox")
 app("kitty", args = ["--title", "main"])
 app("discord", watch = True)
 "#,
-        );
+        )?;
         assert_eq!(apps.len(), 3);
         assert_eq!(apps[0].name, "firefox");
         assert_eq!(apps[1].name, "kitty");
         assert_eq!(apps[1].args, vec!["--title", "main"]);
         assert_eq!(apps[2].name, "discord");
         assert!(apps[2].watch);
+        Ok(())
     }
 }

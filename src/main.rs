@@ -17,8 +17,8 @@
 #[macro_use]
 extern crate starlark;
 
-mod shared;
 mod backend;
+mod shared;
 
 /// Main entry that loads startup config.
 fn main() {
@@ -26,8 +26,8 @@ fn main() {
         Ok(apps) => {
             for cur_app in &apps {
                 println!(
-                    "Launch config hit -> app: {} | args: {:?} | watch: {}",
-                    cur_app.name, cur_app.args, cur_app.watch
+                    "Launch config hit -> app: {} | args: {:?} | watch: {} | timeout: {}s | attempt: {}",
+                    cur_app.name, cur_app.args, cur_app.watch, cur_app.timeout, cur_app.attempt
                 );
             }
         }
