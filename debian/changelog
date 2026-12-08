@@ -1,3 +1,9 @@
+start-flake-shell (1.0.0-2) stable; urgency=medium
+
+  * Disable FlakeWM to register default keybind.
+
+ -- CharOfString <root@charofstring.cc>  Tue, 08 Dec 2026 04:46:30 -0600
+
 start-flake-shell (1.0.0-1) stable; urgency=medium
 
   * Added Flake Shell session
