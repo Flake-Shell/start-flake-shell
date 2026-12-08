@@ -15,4 +15,4 @@ if [ -z "${LIBSEAT_BACKEND:-}" ] && [ -n "${XDG_SESSION_ID:-}" ] && [ -d /run/sy
     export LIBSEAT_BACKEND=logind
 fi
 
-exec flakewm -s @PREFIX@/lib/flake-shell-session/session "$@"
+exec flakewm --no-default-keybind --emergency-term-keybind --hypr-unix-socket-sim-enable -s @PREFIX@/lib/flake-shell-session/session "$@"
