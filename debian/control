@@ -14,8 +14,8 @@ Package: start-flake-shell
 Architecture: any
 Depends: ${shlibs:Depends},
  ${misc:Depends}
-# The default configuration starts flake-top-panel.
-Recommends: flake-top-panel
+# The default configuration starts husky-panel.
+Recommends: husky-panel
 Description: Startup application launcher and watcher for Flake Shell.
 
 Package: flake-shell-session

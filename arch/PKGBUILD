@@ -34,7 +34,7 @@ package_start-flake-shell() {
         'gcc-libs'
     )
     optdepends=(
-        'flake-top-panel: started by the default configuration'
+        'husky-panel: started by the default configuration'
     )
 
     cd "$(_srcroot)"
