@@ -65,6 +65,7 @@ start-flake-shell 读取两个配置文件：
 | `start-flake-shell --quit` | 关闭当前用户正在运行的 start-flake-shell。 |
 | `SIGTERM`、`SIGINT` 或 `SIGHUP` | 关闭。再收到一次信号会立即强制结束所有应用。 |
 | 指定了 `--exit-with-pid PID`，且进程 `PID` 退出 | 关闭。 |
+| 指定了 `--session-manager`，且会话总线上的 `org.mate.SessionManager` 被调用 `Logout` | 关闭。flake-top-panel 和 Husky-Panel 就是这样注销的。仅用于 start-flake-shell 退出后会话随之结束的场合。 |
 
 关闭时不再重启应用，并向每个应用及其启动的所有进程发送 `SIGTERM`；5 秒后仍在运行的进程会收到 `SIGKILL`。
 
@@ -93,7 +94,7 @@ app("swaybg", args = ["-i", "/usr/share/backgrounds/default.jpg"], watch = True,
 
 ### Flake Shell 会话
 `flake-shell-session` 软件包会在显示管理器中添加 **Flake Shell** 会话。它启动 flakewm 合成器，并以 start-flake-shell 作为会话进程，因此会话的生命周期与 start-flake-shell 完全一致：
-* **注销**：运行 `start-flake-shell --quit`（例如在 flakewm 中绑定到快捷键）。应用会先被关闭，然后是 flakewm，之后回到显示管理器。
+* **注销**：在 flake-top-panel 或 Husky-Panel 中点击注销，或运行 `start-flake-shell --quit`（例如在 flakewm 中绑定到快捷键）。应用会先被关闭，然后是 flakewm，之后回到显示管理器。
 * 如果 **flakewm 退出或崩溃**，start-flake-shell 会关闭所有应用，而不是在没有显示的情况下不断重启它们。
 
 从源码安装时，先把 start-flake-shell 安装到相同的前缀下，然后运行：

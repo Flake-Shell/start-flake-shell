@@ -13,6 +13,7 @@
 // not, see <https://www.gnu.org/licenses/>.
 
 //! The ways a session ends: signals, the exit of the compositor, and `start-flake-shell --quit`.
+//! Logout requests over D-Bus are in [`logout`](super::logout).
 
 use std::path::{Path, PathBuf};
 use std::sync::Arc;

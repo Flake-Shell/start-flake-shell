@@ -66,6 +66,7 @@ Run `start-flake-shell` from your compositor's autostart, or log in to the [Flak
 | `start-flake-shell --quit` | Shuts down the running start-flake-shell of this user. |
 | `SIGTERM`, `SIGINT` or `SIGHUP` | Shuts down. A second signal kills the applications at once. |
 | `--exit-with-pid PID` given, and process `PID` exits | Shuts down. |
+| `--session-manager` given, and `Logout` of `org.mate.SessionManager` is called on the session bus | Shuts down. This is how flake-top-panel and Husky-Panel log out. Only use it where the session ends once start-flake-shell exits. |
 
 Shutting down stops restarting applications and sends `SIGTERM` to each of them, along with every process it started, then `SIGKILL` to whatever is still running 5 seconds later.
 
@@ -94,7 +95,7 @@ The configuration is a full Starlark program, so variables, functions, loops and
 
 ### Flake Shell Session
 The `flake-shell-session` package adds a **Flake Shell** session to the display manager. It starts the flakewm compositor with start-flake-shell as its session process, so the session lives exactly as long as start-flake-shell:
-* **Log out** with `start-flake-shell --quit` (bind it to a key in flakewm, for instance): the applications are shut down, then flakewm, and the display manager comes back.
+* **Log out** from flake-top-panel or Husky-Panel, or with `start-flake-shell --quit` (bind it to a key in flakewm, for instance): the applications are shut down, then flakewm, and the display manager comes back.
 * If **flakewm exits or crashes**, start-flake-shell shuts the applications down instead of restarting them without a display.
 
 To install it from source, install start-flake-shell under the same prefix, then:

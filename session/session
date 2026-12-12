@@ -4,11 +4,11 @@
 
 compositor=$PPID
 
-@PREFIX@/bin/start-flake-shell --exit-with-pid "$compositor"
+@PREFIX@/bin/start-flake-shell --exit-with-pid "$compositor" --session-manager
 status=$?
 
-# start-flake-shell has exited (`start-flake-shell --quit`, or every application is done): end
-# the session by stopping the compositor, unless it is already gone.
+# start-flake-shell has exited (`start-flake-shell --quit`, a logout from a panel, or every
+# application is done): end the session by stopping the compositor, unless it is already gone.
 if [ "$(cat "/proc/$compositor/comm" 2>/dev/null)" = flakewm ]; then
     kill -TERM "$compositor"
 fi

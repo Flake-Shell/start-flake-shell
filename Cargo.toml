@@ -8,9 +8,11 @@ starlark = "0.14"
 anyhow = "1"
 signal-hook = "0.4.6"
 nix = { version = "0.32.0", default-features = false, features = ["signal", "process"] }
+zbus = { version = "5", default-features = false, features = ["async-io", "blocking-api"] }
 
 [dev-dependencies]
 tempfile = "3"
+zbus = { version = "5", default-features = false, features = ["async-io", "blocking-api", "p2p"] }
 
 [lints.rust]
 # Core correctness and safety lints
