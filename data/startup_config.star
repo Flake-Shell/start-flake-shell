@@ -35,7 +35,7 @@ GROUPS = {
     ],
     "shell_basic": [
         {
-            "name": "flake-top-panel",
+            "name": "husky-panel",
             "watch": True,
             "attempt": -1
         },
