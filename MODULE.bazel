@@ -2,7 +2,7 @@
 
 module(
     name = "start_flake_shell",
-    version = "1.0.0",
+    version = "1.0.2",
 )
 
 bazel_dep(name = "rules_rust", version = "0.75.0")
