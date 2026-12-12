@@ -1,3 +1,9 @@
+start-flake-shell (1.0.1-flake1) stable; urgency=medium
+
+  * Added support for sequenced batch start with groups.
+
+ -- CharOfString <root@charofstring.cc>  Sat, 12 Dec 2026 11:13:34 -0600
+
 start-flake-shell (1.0.0-2) stable; urgency=medium
 
   * Disable FlakeWM to register default keybind.
