@@ -26,6 +26,13 @@
 # dialect of Python.
 
 GROUPS = {
+    "wayland_infra": [
+        {
+            "name": "flake-sni-server",
+            "watch": True,
+            "attempt": -1
+        },
+    ],
     "shell_basic": [
         {
             "name": "flake-top-panel",
@@ -35,7 +42,7 @@ GROUPS = {
     ],
 }
 
-ENABLED = ["shell_basic"]
+ENABLED = ["wayland_infra", "shell_basic"]
 
 def _spawn(spec):
     app(

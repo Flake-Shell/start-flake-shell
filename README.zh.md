@@ -56,7 +56,7 @@ start-flake-shell 读取两个配置文件：
 | 系统级 | `/usr/share/flake-shell/startup_conf.star` |
 | 用户级 | `~/.local/share/flake-shell/startup_conf.star` |
 
-软件包会安装一份系统级配置（[`data/startup_config.star`](./data/startup_config.star)），它会启动 `flake-top-panel`，并在其退出时重新启动。如需修改，请把它复制到用户级路径后修改副本。两个文件可以缺少其一，但不能都没有。应用按文件中列出的顺序启动，系统级的在前。用户配置中与系统配置同名的应用会替换系统配置中的那一项。
+软件包会安装一份系统级配置（[`data/startup_config.star`](./data/startup_config.star)），它会先启动 `flake-sni-server`，再启动 `flake-top-panel`，并在它们退出时重新启动。如需修改，请把它复制到用户级路径后修改副本。两个文件可以缺少其一，但不能都没有。应用按文件中列出的顺序逐个启动，系统级的在前：前一个进程创建成功后才启动下一个，因此默认配置中的各组会按 `ENABLED` 的顺序依次启动。这里不会等待程序完成初始化；启动失败的应用会报告错误并跳过。用户配置中与系统配置同名的应用会替换系统配置中的那一项。
 
 在合成器的自启动中运行 `start-flake-shell`，或登录 [Flake Shell 会话](#flake-shell-会话)。它会一直在前台运行，直到它启动的所有应用都退出，或被要求关闭：
 

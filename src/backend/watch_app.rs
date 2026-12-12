@@ -14,6 +14,7 @@
 
 //! Application watch (monitor and restart).
 
+use std::process::Child;
 use std::time::{Duration, Instant};
 
 use anyhow::Result;
@@ -29,8 +30,8 @@ const CRASH_WINDOW_SECS: u64 = 10;
 /// Number of rapid exits within `CRASH_WINDOW_SECS` that constitute a crash storm.
 const CRASH_THRESHOLD: u32 = 3;
 
-/// Launches an app through `supervisor`, then watches and restarts it according to the `AppDef`
-/// policy.
+/// Watches `child`, the process that `supervisor` launched for `app`, and restarts it according to
+/// the `AppDef` policy.
 ///
 /// # Behavior
 ///
@@ -45,11 +46,8 @@ const CRASH_THRESHOLD: u32 = 3;
 ///
 /// # Errors
 ///
-/// Propagates errors from spawning or waiting for the process.
-pub fn watch(app: &AppDef, supervisor: &Supervisor) -> Result<()> {
-    let Some(mut child) = supervisor.launch(app)? else {
-        return Ok(());
-    };
+/// Propagates errors from respawning or waiting for the process.
+pub fn watch(app: &AppDef, mut child: Child, supervisor: &Supervisor) -> Result<()> {
     if !app.watch {
         supervisor.wait(child)?;
         return Ok(());
@@ -96,6 +94,14 @@ pub fn watch(app: &AppDef, supervisor: &Supervisor) -> Result<()> {
 #[allow(clippy::panic_in_result_fn)]
 mod tests {
     use super::*;
+    use anyhow::Context;
+
+    /// Launches `app` and watches it until it is done.
+    fn launch_and_watch(app: &AppDef) -> Result<()> {
+        let supervisor = Supervisor::new();
+        let child = supervisor.launch(app)?.context("not launched")?;
+        watch(app, child, &supervisor)
+    }
 
     #[test]
     fn test_watch_no_watch_returns_immediately() -> Result<()> {
@@ -106,7 +112,7 @@ mod tests {
             timeout: 3,
             attempt: -1,
         };
-        watch(&app, &Supervisor::new())?;
+        launch_and_watch(&app)?;
         Ok(())
     }
 
@@ -120,7 +126,7 @@ mod tests {
             attempt: 0,
         };
         // Returns once the rapid exits make a crash storm, as no attempt is left.
-        watch(&app, &Supervisor::new())?;
+        launch_and_watch(&app)?;
         Ok(())
     }
 

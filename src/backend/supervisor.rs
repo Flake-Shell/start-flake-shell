@@ -149,7 +149,12 @@ impl Supervisor {
         signal_all(&self.lock().running, Signal::SIGKILL);
     }
 
-    /// Watches every application in a thread of its own, and returns once all of them are done.
+    /// Launches the applications one by one, watches each in a thread of its own, and returns once
+    /// all of them are done.
+    ///
+    /// An application is launched only after the process of the one before it has been created, so
+    /// the groups of the configuration start strictly one after another. One that fails to start
+    /// is reported and does not hold back the rest.
     ///
     /// After shutdown begins, applications get `grace` to exit before they are killed.
     pub fn run(self: &Arc<Self>, apps: Vec<AppDef>, grace: Duration) {
@@ -158,10 +163,19 @@ impl Supervisor {
                 "Launching -> {} | args: {:?} | watch: {} | timeout: {}s | attempt: {}",
                 app.name, app.args, app.watch, app.timeout, app.attempt
             );
+            let child = match self.launch(&app) {
+                Ok(Some(child)) => child,
+                // Shutdown has begun.
+                Ok(None) => break,
+                Err(e) => {
+                    eprintln!("`{}`: {e:#}", app.name);
+                    continue;
+                }
+            };
             self.lock().watchers += 1;
             let guard = WatcherGuard(Arc::clone(self));
             thread::spawn(move || {
-                if let Err(e) = watch_app::watch(&app, &guard.0) {
+                if let Err(e) = watch_app::watch(&app, child, &guard.0) {
                     eprintln!("`{}`: {e:#}", app.name);
                 }
                 drop(guard);
@@ -210,6 +224,57 @@ mod tests {
         let sup = Arc::new(Supervisor::new());
         sup.run(vec![app("true", &[], false)], Duration::from_secs(5));
         assert!(!sup.is_stopping());
+    }
+
+    #[test]
+    fn test_run_continues_after_an_app_fails_to_start() -> Result<()> {
+        let dir = tempfile::tempdir()?;
+        let marker = dir.path().join("started");
+        let marker_arg = marker.to_str().context("temp path is not UTF-8")?;
+        let sup = Arc::new(Supervisor::new());
+        sup.run(
+            vec![
+                app("this_binary_does_not_exist_xyz123", &[], true),
+                app("touch", &[marker_arg], false),
+            ],
+            Duration::from_secs(5),
+        );
+        assert!(marker.exists());
+        Ok(())
+    }
+
+    /// Start times follow the list order, and applications that keep running do not block later
+    /// ones.
+    #[test]
+    fn test_run_launches_in_order() -> Result<()> {
+        let dir = tempfile::tempdir()?;
+        let path = dir.path().to_str().context("temp path is not UTF-8")?;
+        let names = ["a", "b", "c", "d"];
+        let apps = names
+            .iter()
+            .map(|n| {
+                let script = format!("cut -d' ' -f22 /proc/$$/stat > {path}/{n}; exec sleep 30");
+                app("sh", &["-c", &script], false)
+            })
+            .collect();
+        let sup = Arc::new(Supervisor::new());
+        let runner = Arc::clone(&sup);
+        let thread = thread::spawn(move || runner.run(apps, Duration::from_secs(5)));
+        let start = Instant::now();
+        let read = |n: &&str| -> Option<u64> {
+            let content = std::fs::read_to_string(dir.path().join(n)).ok()?;
+            content.trim().parse().ok()
+        };
+        let mut started: Vec<u64> = Vec::new();
+        while started.len() < names.len() && start.elapsed() < Duration::from_secs(10) {
+            thread::sleep(Duration::from_millis(20));
+            started = names.iter().filter_map(read).collect();
+        }
+        sup.stop();
+        assert!(thread.join().is_ok());
+        assert_eq!(started.len(), names.len());
+        assert!(started.is_sorted());
+        Ok(())
     }
 
     #[test]

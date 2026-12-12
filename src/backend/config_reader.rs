@@ -259,12 +259,15 @@ app("discord", watch = True)
     #[test]
     fn test_default_config() -> anyhow::Result<()> {
         let apps = parse_star(include_str!("../../data/startup_config.star"))?;
-        assert_eq!(apps.len(), 1);
-        assert_eq!(apps[0].name, "flake-top-panel");
-        assert_eq!(apps[0].args, Vec::<String>::new());
-        assert!(apps[0].watch);
-        assert_eq!(apps[0].timeout, DEFAULT_TIMEOUT_SECS);
-        assert_eq!(apps[0].attempt, -1);
+        let names: Vec<&str> = apps.iter().map(|a| a.name.as_str()).collect();
+        // The panel needs the SNI server, so its group comes later.
+        assert_eq!(names, ["flake-sni-server", "flake-top-panel"]);
+        for app in &apps {
+            assert_eq!(app.args, Vec::<String>::new());
+            assert!(app.watch);
+            assert_eq!(app.timeout, DEFAULT_TIMEOUT_SECS);
+            assert_eq!(app.attempt, -1);
+        }
         Ok(())
     }
 
