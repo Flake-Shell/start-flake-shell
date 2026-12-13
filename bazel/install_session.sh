@@ -51,5 +51,7 @@ install_with_prefix() {
 install_with_prefix "$src/flake-shell-session" 755 "$root/bin/flake-shell-session"
 install_with_prefix "$src/session" 755 "$root/lib/flake-shell-session/session"
 install_with_prefix "$src/flake-shell.desktop" 644 "$root/share/wayland-sessions/flake-shell.desktop"
+install_with_prefix "$src/flakeshell-portals.conf" 644 \
+  "$root/share/xdg-desktop-portal/flakeshell-portals.conf"
 
 echo "Installed flake-shell-session to $root"

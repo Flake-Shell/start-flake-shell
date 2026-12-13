@@ -39,6 +39,11 @@ GROUPS = {
             "watch": True,
             "attempt": -1
         },
+        {
+            "name": "flake-desktop-panel",
+            "watch": True,
+            "attempt": -1
+        },
     ],
 }
 

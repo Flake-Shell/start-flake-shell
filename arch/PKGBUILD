@@ -47,6 +47,8 @@ package_flake-shell-session() {
     depends=(
         "start-flake-shell=$pkgver-$pkgrel"
         'flakewm'
+        'dbus'
+        'xdg-desktop-portal-gtk'
     )
 
     cd "$(_srcroot)"

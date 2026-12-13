@@ -4,6 +4,12 @@
 
 compositor=$PPID
 
+dbus-update-activation-environment --systemd \
+    WAYLAND_DISPLAY DISPLAY XDG_CURRENT_DESKTOP XDG_SESSION_DESKTOP XDG_SESSION_TYPE || :
+if command -v systemctl >/dev/null 2>&1; then
+    systemctl --user --no-block try-restart xdg-desktop-portal.service || :
+fi
+
 @PREFIX@/bin/start-flake-shell --exit-with-pid "$compositor" --session-manager
 status=$?
 
