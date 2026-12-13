@@ -32,6 +32,11 @@ GROUPS = {
             "watch": True,
             "attempt": -1
         },
+        {
+            "name": "polkit-agent-flake",
+            "watch": True,
+            "attempt": -1
+        }
     ],
     "shell_basic": [
         {
