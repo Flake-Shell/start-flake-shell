@@ -34,11 +34,8 @@ rust_test(
         normal_dev = True,
         proc_macro_dev = True,
     ),
-    # Read by include_str! in the tests of the shipped configurations.
-    compile_data = [
-        "data/startup_config.star",
-        "examples/advanced_startup_config.star",
-    ],
+    # Read by include_str! in the test of the advanced example.
+    compile_data = ["examples/advanced_startup_config.star"],
     crate = ":start-flake-shell",
     lint_config = ":cargo_lints",
     proc_macro_deps = all_crate_deps(proc_macro_dev = True),

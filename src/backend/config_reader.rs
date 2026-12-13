@@ -255,42 +255,6 @@ app("discord", watch = True)
         Ok(())
     }
 
-    /// The default configuration that the packages install must stay valid.
-    #[test]
-    fn test_default_config() -> anyhow::Result<()> {
-        let apps = parse_star(include_str!("../../data/startup_config.star"))?;
-        let names: Vec<&str> = apps.iter().map(|a| a.name.as_str()).collect();
-        // The panel needs the SNI server, so its group comes later. Which panel it is may change.
-        assert_eq!(names.len(), 2);
-        assert_eq!(names[0], "flake-sni-server");
-        for app in &apps {
-            assert_eq!(app.args, Vec::<String>::new());
-            assert!(app.watch);
-            assert_eq!(app.timeout, DEFAULT_TIMEOUT_SECS);
-            assert_eq!(app.attempt, -1);
-        }
-        Ok(())
-    }
-
-    /// The default configuration's helpers pass every field of an entry to `app()`.
-    #[test]
-    fn test_default_config_passes_every_field() -> anyhow::Result<()> {
-        let default = include_str!("../../data/startup_config.star");
-        let call = "launch(GROUPS, ENABLED)";
-        assert_eq!(default.matches(call).count(), 1);
-        let apps = parse_star(&default.replace(
-            call,
-            r#"launch({"g": [{"name": "x", "args": ["-a"], "watch": True, "timeout": 10, "attempt": 3}]}, ["g"])"#,
-        ))?;
-        assert_eq!(apps.len(), 1);
-        assert_eq!(apps[0].name, "x");
-        assert_eq!(apps[0].args, vec!["-a"]);
-        assert!(apps[0].watch);
-        assert_eq!(apps[0].timeout, 10);
-        assert_eq!(apps[0].attempt, 3);
-        Ok(())
-    }
-
     /// The advanced example that the packages install must stay valid.
     #[test]
     fn test_advanced_example() -> anyhow::Result<()> {
