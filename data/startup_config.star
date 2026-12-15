@@ -36,6 +36,12 @@ GROUPS = {
             "name": "polkit-agent-flake",
             "watch": True,
             "attempt": -1
+        },
+        {
+            # Flake Personalization Manager may be self activated so there is no need to watch it.
+            # Also don't worry if multiple instance may be launched -- It has singleton.
+            "name": "flake-personalization-manager",
+            "watch": False
         }
     ],
     "shell_basic": [
