@@ -13,8 +13,8 @@ Set the version of start-flake-shell everywhere it is recorded:
   Cargo.toml (and Cargo.lock), MODULE.bazel (and MODULE.bazel.lock),
   debian/changelog and arch/PKGBUILD.
 
-VERSION is X.Y.Z, or X.Y.Z-N to rebuild the same upstream version as package
-revision N (default 1). It must be newer than the current version.
+VERSION is X.Y.Z, X.Y.Z-N or X.Y.Z-flakeN. The package revision N
+defaults to 1. It must be newer than the current version.
 
 The new debian/changelog entry lists the commit subjects since the last tag.
 Its maintainer is the Maintainer of debian/control; set DEBFULLNAME and
@@ -31,13 +31,15 @@ case "$1" in
 esac
 
 version="$1"
-if [[ ! "$version" =~ ^(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)(-([1-9][0-9]*))?$ ]]; then
-    printf 'Error: Invalid version: %s (expected X.Y.Z or X.Y.Z-N)\n' "$version" >&2
+if [[ ! "$version" =~ ^(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)(-(flake)?([1-9][0-9]*))?$ ]]; then
+    printf 'Error: Invalid version: %s (expected X.Y.Z, X.Y.Z-N or X.Y.Z-flakeN)\n' "$version" >&2
     exit 2
 fi
 upstream="${version%%-*}"
-revision="${BASH_REMATCH[5]:-1}"
-full="$upstream-$revision"
+revision="${BASH_REMATCH[6]:-1}"
+numeric="$upstream-$revision"
+full="$version"
+[[ "$version" == *-* ]] || full="$numeric"
 
 for tool in cargo bazel git; do
     if ! command -v "$tool" >/dev/null 2>&1; then
@@ -52,11 +54,12 @@ if [[ -z "$current" ]]; then
     echo 'Error: Cannot read the current version from debian/changelog.' >&2
     exit 1
 fi
-if [[ "$full" == "$current" ]]; then
+current_numeric="$(sed -n 's/^pkgver=//p' arch/PKGBUILD)-$(sed -n 's/^pkgrel=//p' arch/PKGBUILD)"
+if [[ "$numeric" == "$current_numeric" ]]; then
     printf 'Error: The version is already %s.\n' "$current" >&2
     exit 1
 fi
-if [[ "$(printf '%s\n%s\n' "$current" "$full" | sort -V | tail -n1)" != "$full" ]]; then
+if [[ "$(printf '%s\n%s\n' "$current_numeric" "$numeric" | sort -V | tail -n1)" != "$numeric" ]]; then
     printf 'Error: %s is older than the current version %s.\n' "$full" "$current" >&2
     exit 1
 fi
@@ -134,13 +137,5 @@ check debian/changelog "^start-flake-shell \\($full\\)"
 
 printf 'Bumped %s -> %s\n\n' "$current" "$full"
 git status --short -- Cargo.toml Cargo.lock MODULE.bazel MODULE.bazel.lock debian/changelog arch/PKGBUILD
-printf '\nReview debian/changelog and the diff, then commit'
-if (( revision == 1 )); then
-    printf ' and tag, e.g.:\n'
-    printf "  git commit -am 'bump: %s' && git tag v%s\n" "$full" "$upstream"
-else
-    printf ', e.g.:\n'
-    printf "  git commit -am 'bump: %s'\n" "$full"
-    printf 'Tag v%s already names this upstream version, and a tag v%s would sort\n' "$upstream" "$full"
-    printf 'before it as a semver pre-release, which breaks the release changelog.\n'
-fi
+printf '\nReview debian/changelog and the diff, then commit and tag, e.g.:\n'
+printf "  git commit -sam 'bump: %s' && git tag -a %s\n" "$full" "$full"

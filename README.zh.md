@@ -129,9 +129,11 @@ bazel run //:install_session -- --prefix=/usr --destdir=DIR
 
 ### 发布
 ```sh
-./bump-version 1.2.3      # 或 1.2.3-2，表示新的打包修订版本
-git commit -am 'bump: 1.2.3-1' && git tag v1.2.3
-git push && git push origin v1.2.3
+./bump-version 1.2.3-flake2
+git commit -sam 'bump: 1.2.3-flake2'
+git tag -a 1.2.3-flake2
+git push origin main 1.2.3-flake2
+git push gitee main 1.2.3-flake2
 ```
 
 `./bump-version` 会修改 `Cargo.toml`、`MODULE.bazel`、`debian/changelog` 和 `arch/PKGBUILD` 中的版本号（以及相应的锁文件），并把上次发布以来的提交写入 `debian/changelog`。推送 tag 后会构建所有软件包并发布到 GitHub Release，Release 说明按类型列出自上一个 tag 以来的提交。

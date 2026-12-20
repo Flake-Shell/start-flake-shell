@@ -130,9 +130,11 @@ It runs, and you can also run one by one:
 
 ### Releasing
 ```sh
-./bump-version 1.2.3      # or 1.2.3-2 for a new package revision
-git commit -am 'bump: 1.2.3-1' && git tag v1.2.3
-git push && git push origin v1.2.3
+./bump-version 1.2.3-flake2
+git commit -sam 'bump: 1.2.3-flake2'
+git tag -a 1.2.3-flake2
+git push origin main 1.2.3-flake2
+git push gitee main 1.2.3-flake2
 ```
 
 `./bump-version` sets the version in `Cargo.toml`, `MODULE.bazel`, `debian/changelog` and `arch/PKGBUILD` (and their lockfiles), and writes the commits since the last release into `debian/changelog`. Pushing a tag builds every package and publishes them on a GitHub Release, whose notes list the commits since the previous tag by type.
