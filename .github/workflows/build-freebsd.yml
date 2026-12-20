@@ -1,0 +1,70 @@
+name: Build FreeBSD Package
+
+on:
+  workflow_dispatch:
+  workflow_call:
+  push:
+    branches: ["**"]
+    paths:
+      - .github/workflows/build-freebsd.yml
+      - arch/PKGBUILD
+      - build-freebsd
+      - Cargo.*
+      - data/**
+      - examples/**
+      - src/**
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    name: FreeBSD 15 (amd64)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Build and verify the FreeBSD package
+        uses: vmactions/freebsd-vm@v1
+        with:
+          release: "15.1"
+          mem: 6144
+          sync: rsync
+          prepare: |
+            set -e
+            mkdir -p /usr/local/etc/pkg/repos
+            echo 'FreeBSD-ports: { url: "pkg+https://pkg.FreeBSD.org/${ABI}/latest" }' > /usr/local/etc/pkg/repos/flake-build.conf
+            pkg install -y -r FreeBSD-ports bash rust
+          run: |
+            set -e
+            ./build-freebsd
+            pkg add dist/*.pkg
+            pkg check -d start-flake-shell
+            pkg check -s start-flake-shell
+            start-flake-shell --help
+            test -f /usr/local/share/flake-shell/startup_conf.star
+
+            work=$(mktemp -d)
+            export HOME="$work/home" XDG_RUNTIME_DIR="$work/runtime"
+            mkdir -p "$HOME/.local/share/flake-shell" "$XDG_RUNTIME_DIR"
+            echo 'app("/bin/sleep", args = ["30"])' > "$HOME/.local/share/flake-shell/startup_conf.star"
+            PATH=/nonexistent /usr/local/bin/start-flake-shell > "$work/launcher.log" 2>&1 &
+            launcher=$!
+            trap 'kill "$launcher" 2>/dev/null || true; cat "$work/launcher.log"' EXIT
+            for attempt in 1 2 3 4 5; do
+              if test -s "$XDG_RUNTIME_DIR/start-flake-shell.pid"; then break; fi
+              sleep 1
+            done
+            grep -q 'Launching -> husky-panel' "$work/launcher.log"
+            start-flake-shell --quit
+            wait "$launcher"
+            test ! -e "$XDG_RUNTIME_DIR/start-flake-shell.pid"
+            trap - EXIT
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: start-flake-shell-freebsd15-amd64
+          path: dist/*.pkg
+          if-no-files-found: error
+          retention-days: 30

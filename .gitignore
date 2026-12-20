@@ -49,3 +49,5 @@ deb-output/
 # Arch build
 arch/*
 !arch/PKGBUILD
+
+/dist/

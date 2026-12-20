@@ -48,12 +48,22 @@ cd arch && makepkg -si                  # Arch Linux
 dpkg-buildpackage -us -uc -b            # Debian、Ubuntu（需要 debhelper，且 PATH 中有 bazel）
 ```
 
+### FreeBSD 安装包
+
+FreeBSD 15（amd64）安装包提供启动器、系统启动配置和示例。要在登录管理器中启动 FlakeWM 会话，还需要该合成器的 FreeBSD 移植。
+
+```sh
+pkg install rust bash
+./build-freebsd
+pkg add dist/start-flake-shell-*-freebsd15-amd64.pkg
+```
+
 ## 如何使用
 start-flake-shell 读取两个配置文件：
 
 | 范围 | 路径 |
 |---|---|
-| 系统级 | `/usr/share/flake-shell/startup_conf.star` |
+| 系统级 | `/usr/share/flake-shell/startup_conf.star` (Linux), `/usr/local/share/flake-shell/startup_conf.star` (FreeBSD) |
 | 用户级 | `~/.local/share/flake-shell/startup_conf.star` |
 
 软件包会安装一份系统级配置（[`data/startup_config.star`](./data/startup_config.star)），它会先启动 `flake-sni-server`，再启动 `husky-panel`，并在它们退出时重新启动。如需修改，请把它复制到用户级路径后修改副本。两个文件可以缺少其一，但不能都没有。应用按文件中列出的顺序逐个启动，系统级的在前：前一个进程创建成功后才启动下一个，因此默认配置中的各组会按 `ENABLED` 的顺序依次启动。这里不会等待程序完成初始化；启动失败的应用会报告错误并跳过。用户配置中与系统配置同名的应用会替换系统配置中的那一项。

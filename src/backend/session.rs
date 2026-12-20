@@ -30,7 +30,12 @@ use signal_hook::iterator::Signals;
 use super::supervisor::Supervisor;
 
 /// The name of this program, as the kernel records it: at most 15 bytes.
+#[cfg(not(target_os = "freebsd"))]
 const COMM: &str = "start-flake-she";
+
+/// FreeBSD records the whole executable name (MAXCOMLEN is 19).
+#[cfg(target_os = "freebsd")]
+const COMM: &str = "start-flake-shell";
 
 /// How often the process given to `--exit-with-pid` is checked.
 const PID_POLL_INTERVAL: Duration = Duration::from_secs(1);
@@ -86,16 +91,32 @@ pub fn quit() -> Result<()> {
     let pid: i32 = content
         .trim()
         .parse()
+        .ok()
+        .filter(|&pid| pid > 0)
         .with_context(|| format!("invalid process ID in {}", path.display()))?;
 
     // A stale file may name a process ID that now belongs to another program.
-    let comm = std::fs::read_to_string(format!("/proc/{pid}/comm")).unwrap_or_default();
-    if comm.trim_end() != COMM {
+    if !is_launcher(pid) {
         bail!("no running start-flake-shell (stale {})", path.display());
     }
 
     kill(Pid::from_raw(pid), Signal::SIGTERM)
         .with_context(|| format!("signalling start-flake-shell ({pid})"))
+}
+
+#[cfg(not(target_os = "freebsd"))]
+fn is_launcher(pid: i32) -> bool {
+    std::fs::read_to_string(format!("/proc/{pid}/comm")).is_ok_and(|comm| comm.trim_end() == COMM)
+}
+
+#[cfg(target_os = "freebsd")]
+fn is_launcher(pid: i32) -> bool {
+    std::process::Command::new("/bin/ps")
+        .args(["-o", "comm=", "-p", &pid.to_string()])
+        .output()
+        .is_ok_and(|output| {
+            output.status.success() && String::from_utf8_lossy(&output.stdout).trim() == COMM
+        })
 }
 
 /// Shuts `supervisor` down on `SIGTERM`, `SIGINT` or `SIGHUP`. A second signal kills the
@@ -143,6 +164,7 @@ mod tests {
     use std::time::Instant;
 
     #[test]
+    #[cfg(not(target_os = "freebsd"))]
     fn test_comm_is_the_truncated_program_name() {
         assert!("start-flake-shell".starts_with(COMM));
         assert_eq!(COMM.len(), 15);

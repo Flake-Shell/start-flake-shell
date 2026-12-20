@@ -49,12 +49,22 @@ cd arch && makepkg -si                  # Arch Linux
 dpkg-buildpackage -us -uc -b            # Debian, Ubuntu (needs debhelper and bazel on PATH)
 ```
 
+### FreeBSD package
+
+On FreeBSD 15 (amd64), the package installs the launcher, its system startup configuration and configuration examples. A FlakeWM display-manager session requires a separate FreeBSD port of the compositor.
+
+```sh
+pkg install rust bash
+./build-freebsd
+pkg add dist/start-flake-shell-*-freebsd15-amd64.pkg
+```
+
 ## Usage
 start-flake-shell reads two configuration files:
 
 | Scope | Path |
 |---|---|
-| System-wide | `/usr/share/flake-shell/startup_conf.star` |
+| System-wide | `/usr/share/flake-shell/startup_conf.star` (Linux), `/usr/local/share/flake-shell/startup_conf.star` (FreeBSD) |
 | User | `~/.local/share/flake-shell/startup_conf.star` |
 
 The packages install a system-wide configuration ([`data/startup_config.star`](./data/startup_config.star)) that starts `flake-sni-server`, then `husky-panel`, and restarts them whenever they exit. To change it, copy it to the user path and edit the copy. Either file may be missing, but not both. Applications are launched one by one in the order the files list them, system-wide ones first: each waits until the process before it has been created, so the groups of the default configuration start one after another, in the order of `ENABLED`. This does not wait for a program to finish initializing, and one that fails to start is reported and skipped. A user entry with the same application name replaces the system-wide one.

@@ -246,6 +246,7 @@ mod tests {
     /// Start times follow the list order, and applications that keep running do not block later
     /// ones.
     #[test]
+    #[cfg(target_os = "linux")] // Uses the Linux procfs start time.
     fn test_run_launches_in_order() -> Result<()> {
         let dir = tempfile::tempdir()?;
         let path = dir.path().to_str().context("temp path is not UTF-8")?;

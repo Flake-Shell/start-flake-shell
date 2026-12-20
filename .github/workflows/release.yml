@@ -22,9 +22,12 @@ jobs:
   arch:
     uses: ./.github/workflows/build-arch-pkg.yml
 
+  freebsd:
+    uses: ./.github/workflows/build-freebsd.yml
+
   release:
     name: Publish the release
-    needs: [deb, arch]
+    needs: [deb, arch, freebsd]
     runs-on: ubuntu-latest
     permissions:
       contents: write

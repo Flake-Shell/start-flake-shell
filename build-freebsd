@@ -1,0 +1,56 @@
+#!/usr/bin/env bash
+# SPDX-License-Identifier: GPL-3.0-or-later
+set -euo pipefail
+
+cd "$(dirname "${BASH_SOURCE[0]}")"
+if [[ $(uname -s) != FreeBSD ]]; then
+    echo "Run this script on FreeBSD." >&2
+    exit 1
+fi
+
+name=start-flake-shell
+pkgver=$(sed -n 's/^pkgver=//p' arch/PKGBUILD)
+pkgrel=$(sed -n 's/^pkgrel=//p' arch/PKGBUILD)
+if [[ ! $pkgver =~ ^[0-9][0-9A-Za-z._]*$ || ! $pkgrel =~ ^[1-9][0-9]*$ ]]; then
+    echo "Invalid FreeBSD package version: $pkgver-$pkgrel" >&2
+    exit 1
+fi
+
+version=${pkgver}_${pkgrel}
+release=$(freebsd-version -u)
+dist="$PWD/dist"
+mkdir -p "$dist"
+work=$(mktemp -d "$dist/.package.XXXXXXXX")
+trap 'rm -rf -- "$work"' EXIT
+
+# Keep the FreeBSD build and its tests on the system Rust toolchain.
+cargo test --locked
+cargo build --release --locked --target-dir target
+root="$work/stage/usr/local"
+mkdir -p "$root/bin" "$root/share/flake-shell" "$root/share/doc/$name/examples" "$root/share/licenses/$name"
+install -m 755 "target/release/$name" "$root/bin/$name"
+install -m 644 data/startup_config.star "$root/share/flake-shell/startup_conf.star"
+install -m 644 examples/*.star "$root/share/doc/$name/examples/"
+install -m 644 COPYING "$root/share/licenses/$name/COPYING"
+
+cat > "$work/+MANIFEST" <<MANIFEST
+name: "$name"
+version: "$version"
+origin: "deskutils/$name"
+comment: "Startup application launcher and watcher for Flake Shell"
+desc: "Starts and supervises the applications in the Flake Shell startup configuration."
+maintainer: "root@charofstring.cc"
+www: "https://github.com/Flake-Shell/start-flake-shell"
+prefix: "/usr/local"
+categories: ["deskutils"]
+licenselogic: "single"
+licenses: ["GPLv3+"]
+MANIFEST
+
+{
+    printf '%s\n' '@owner root' '@group wheel'
+    cd "$root"
+    find . -type f | LC_ALL=C sort | sed 's|^\./||'
+} > "$work/plist"
+pkg create -m "$work" -r "$work/stage" -p "$work/plist" -o "$work"
+mv -- "$work/$name-$version.pkg" "$dist/$name-$version-freebsd${release%%.*}-$(uname -m).pkg"
