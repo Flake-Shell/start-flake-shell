@@ -43,9 +43,10 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v7
 
-      # Arch packages Bazel for x86_64 only (makedepends_x86_64).
-      - name: Install Bazel (aarch64 only)
-        if: matrix.arch == 'aarch64'
+      # Bazelisk runs the version in .bazelversion. Arch's own bazel package
+      # (makedepends_x86_64) is rolling, so its version may not match; Bazelisk in
+      # /usr/local/bin comes before it on PATH.
+      - name: Install Bazel
         run: scripts/install_bazelisk.sh
 
       # arch/PKGBUILD builds directly from this checkout (no remote source).

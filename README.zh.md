@@ -26,7 +26,7 @@ sudo pacman -U ./start-flake-shell-*.pkg.tar.zst    # Arch Linux
 
 ### 构建
 start-flake-shell 使用 Bazel 构建，需要：
-* Bazel 9.3.3，即 `.bazelversion` 中的版本。[Bazelisk](https://github.com/bazelbuild/bazelisk) 会自动使用该版本；`scripts/install_bazelisk.sh` 会把 Bazelisk 安装为 `bazel`。Arch Linux x86_64 可直接安装 `bazel` 软件包。
+* Bazel 9.3.3，即 `.bazelversion` 中的版本。[Bazelisk](https://github.com/bazelbuild/bazelisk) 会自动使用该版本；`scripts/install_bazelisk.sh` 会把 Bazelisk 安装为 `bazel`。Arch Linux 的 `bazel` 软件包仅在其版本与 `.bazelversion` 一致时可用。
 * C 编译器（Debian、Ubuntu 上为 `build-essential`，Arch Linux 上为 `base-devel`），Bazel 用它链接。
 
 Bazel 会自行下载 Rust 工具链和 `Cargo.lock` 中的 crate，无需另装 Rust。

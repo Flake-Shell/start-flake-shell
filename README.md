@@ -27,7 +27,7 @@ sudo pacman -U ./start-flake-shell-*.pkg.tar.zst    # Arch Linux
 ### Building
 start-flake-shell builds with Bazel. You need:
 * Bazel 9.3.3, the version in `.bazelversion`. [Bazelisk](https://github.com/bazelbuild/bazelisk) picks it up by itself;
-* `scripts/install_bazelisk.sh` installs Bazelisk as `bazel`. Arch Linux x86_64 ships it as the `bazel` package.
+* `scripts/install_bazelisk.sh` installs Bazelisk as `bazel`. The Arch Linux `bazel` package only works while its version matches `.bazelversion`.
 * A C compiler (`build-essential` on Debian and Ubuntu, `base-devel` on Arch Linux), which Bazel links with.
 
 Bazel downloads the Rust toolchain and the crates in `Cargo.lock` itself, so no Rust installation is needed.
