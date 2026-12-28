@@ -55,6 +55,11 @@ GROUPS = {
             "watch": True,
             "attempt": -1
         },
+        {
+            "name": "flake-dock",
+            "watch": True,
+            "attempt": -1
+        },
     ],
 }
 
