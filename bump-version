@@ -11,7 +11,7 @@ Usage: ./bump-version VERSION
 
 Set the version of start-flake-shell everywhere it is recorded:
   Cargo.toml (and Cargo.lock), MODULE.bazel (and MODULE.bazel.lock),
-  debian/changelog and arch/PKGBUILD.
+  debian/changelog, arch/PKGBUILD and fedora/start-flake-shell.spec.
 
 VERSION is X.Y.Z, X.Y.Z-N or X.Y.Z-flakeN. The package revision N
 defaults to 1. It must be newer than the current version.
@@ -114,6 +114,20 @@ sed -i -E "s/^pkgver=.*/pkgver=$upstream/; s/^pkgrel=.*/pkgrel=$revision/" arch/
 } > debian/changelog.new
 mv debian/changelog.new debian/changelog
 
+# fedora/start-flake-shell.spec: the version globals and a %changelog entry.
+spec=fedora/start-flake-shell.spec
+if [[ -f "$spec" ]]; then
+    sed -i -E "s/^(%global app_version +).*/\1${upstream}/; s/^(Release: +)[^%[:space:]]+/\1${revision}/" "$spec"
+    if ! grep -qE "^\* .* - ${numeric}$" "$spec"; then
+        rpm_entry="* $(LC_ALL=C date '+%a %b %d %Y') ${name} <${email}> - ${numeric}$(printf '\n- %s' "${subjects[@]}")
+"
+        export rpm_entry
+        awk 'state == 0 && /^%changelog[[:space:]]*$/ { print; state = 1; next }
+             state == 1 && /^\* / { printf "%s\n", ENVIRON["rpm_entry"]; state = 2 }
+             { print }' "$spec" > "$spec.tmp" && mv "$spec.tmp" "$spec"
+    fi
+fi
+
 # MODULE.bazel.lock hashes Cargo.toml and Cargo.lock: re-resolve the module graph.
 if ! bazel_log="$(bazel mod deps --lockfile_mode=update 2>&1)"; then
     printf '%s\n' "$bazel_log" >&2
@@ -134,8 +148,12 @@ check MODULE.bazel "^ *version = \"$upstream\",$"
 check arch/PKGBUILD "^pkgver=$upstream$"
 check arch/PKGBUILD "^pkgrel=$revision$"
 check debian/changelog "^start-flake-shell \\($full\\)"
+if [[ -f fedora/start-flake-shell.spec ]]; then
+    check fedora/start-flake-shell.spec "^%global app_version +$upstream$"
+    check fedora/start-flake-shell.spec "^Release: +$revision"
+fi
 
 printf 'Bumped %s -> %s\n\n' "$current" "$full"
-git status --short -- Cargo.toml Cargo.lock MODULE.bazel MODULE.bazel.lock debian/changelog arch/PKGBUILD
+git status --short -- Cargo.toml Cargo.lock MODULE.bazel MODULE.bazel.lock debian/changelog arch/PKGBUILD fedora/start-flake-shell.spec
 printf '\nReview debian/changelog and the diff, then commit and tag, e.g.:\n'
 printf "  git commit -sam 'bump: %s' && git tag -a %s\n" "$full" "$full"
